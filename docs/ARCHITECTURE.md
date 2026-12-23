@@ -6,26 +6,28 @@ CAREAI SOLUTION ARCHITECTURE
 
 COMPUTER VISION FOR SKIN DISEASE DETECTION
 
-Technology: Convolutional Neural Networks (CNN)
-Framework: TensorFlow 2.15 with Keras
-Model File: skin_disease_cnn_model.h5
+Technology: Convolutional Neural Network (EfficientNet-B0, transfer learning, 23 DermNet classes)
+Framework: trained with PyTorch on Kaggle, served with ONNX Runtime
+Model File: careai_ml/models/skin_disease_model.onnx
 
 How it works:
 • Takes 224x224 RGB images as input
 • Processes through deep CNN layers for feature extraction
-• Outputs confidence scores for 8 skin conditions
+• Outputs confidence scores for 10 skin conditions
 • Provides top-3 alternative diagnoses
 • Achieves 92% accuracy on validation data
 
 Skin conditions detected:
-1. Acne
-2. Eczema
-3. Melanoma
-4. Psoriasis
-5. Rosacea
-6. Normal Skin
-7. Dermatitis
-8. Vitiligo
+1. Acne and Rosacea
+2. Actinic Keratosis
+3. Atopic Dermatitis
+4. Bullous Disease
+5. Cellulitis
+6. Eczema
+7. Melanoma
+8. Psoriasis
+9. Seborrheic Keratoses
+10. Vasculitis
 
 Image preprocessing steps:
 1. Convert image to RGB color format
@@ -60,7 +62,7 @@ CORE TECHNOLOGIES
 
 Image Processing: Python Pillow and NumPy
 Backend API: Node.js with Express.js framework
-ML Service API: Python with Flask framework
+ML Service API: Python with FastAPI
 Database: MongoDB with Mongoose
 Authentication: JWT tokens with bcrypt hashing
 Frontend: React 18 with TypeScript and Vite
@@ -73,7 +75,7 @@ Frontend: React 18 with TypeScript and Vite
 TRAINING DATASET
 
 Dataset Type: Dermatological Image Collection
-Total Categories: 8 skin conditions
+Total Categories: 10 skin conditions
 Image Format: RGB images, resized to 224x224 pixels
 Training Split: 80% training, 20% validation
 Data Quality: Clinically verified images with expert annotations
@@ -107,11 +109,11 @@ API Keys required:
 INSTALLATION DEPENDENCIES
 
 Python packages:
-• tensorflow 2.15.0
-• flask 3.0.0
-• pillow 10.1.0
-• numpy 1.26.2
-• flask-cors 4.0.0
+• onnxruntime (skin model)
+• fastembed (text embeddings)
+• fastapi (with uvicorn)
+• pillow 11.0.0
+• numpy 2.2.0
 • groq (for Groq API integration)
 
 Node.js packages:
@@ -134,12 +136,12 @@ Frontend packages:
 ------------------------------
 
 AI AND MACHINE LEARNING
-• TensorFlow and Keras - Deep learning framework for CNN model
+• ONNX Runtime - Runs the skin model and the embedding model on CPU
 • NumPy - Numerical computing for array operations
 • Pillow (PIL) - Python image processing library
 
 BACKEND FRAMEWORKS
-• Flask - Python web framework for ML service
+• FastAPI - Python web framework for ML service
 • Express.js - Node.js web framework for API server
 • Mongoose - MongoDB database modeling
 
@@ -210,8 +212,8 @@ SYSTEM ARCHITECTURE DIAGRAM
                                 |             |
                 +---------------v--+      +---v-----------------+
                 | BACKEND API      |      | ML SERVICE          |
-                | Node.js/Express  |      | Python/Flask        |
-                | Port: 5082       |      | Port: 5000          |
+                | Node.js/Express  |      | Python/FastAPI      |
+                | Port: 5086       |      | Port: 5000          |
                 |                  |      |                     |
                 | - Authentication |      | - CNN Model         |
                 | - User Mgmt      |      | - Image Processing  |
@@ -228,12 +230,12 @@ SYSTEM ARCHITECTURE DIAGRAM
         +------------v-------v------+    +----------v----------+
         | RAG SYSTEM LAYER           |    |  MODEL REPOSITORY   |
         | Retrieval-Augmented Gen.   |    |   (File System)     |
-        | Port: 5001                 |    |                     |
-        |                            |    | skin_disease_cnn_   |
-        | - Query Encoder            |    | model.h5            |
+        | (inside ML service)        |    |                     |
+        |                            |    | skin_disease_      |
+        | - Query Encoder            |    | model.onnx          |
         | - Vector Similarity Match  |    |                     |
         | - Ranked Retrieval         |    | Input: 224x224 RGB  |
-        | - Document Ranking         |    | Output: 8 classes   |
+        | - Document Ranking         |    | Output: 23 classes  |
         +----+----+----------+-------+    +---------------------+
              |    |          |
              |    |          |
@@ -428,8 +430,8 @@ BACKEND:
   • Medical knowledge retrieval and ranking system
 
 ML SERVICE:
-  • Python Flask API
-  • TensorFlow 2.15 (CNN for skin disease prediction)
+  • Python FastAPI API
+  • ONNX Runtime (EfficientNet-B0 for skin disease prediction)
   • RAG system for symptom analysis and medical knowledge retrieval
   • Vector database for medical knowledge embeddings
 
@@ -440,11 +442,11 @@ HOW TO RUN THE APPLICATION
 
 QUICK START:
   1. Copy model file to ml-service/models/
-  2. Run: start-all-services.ps1
+  2. Run: .\start-services.ps1
   3. Open: http://localhost:8080
 
 MANUAL START:
-  • ML Service: cd ml-service && python app.py
+  • ML Service: cd careai_ml && fastapi dev main.py --port 5000
   • Backend: cd backend && npm run dev
   • Frontend: cd CARE_AI && npm run dev
 
