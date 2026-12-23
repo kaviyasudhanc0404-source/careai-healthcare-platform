@@ -1,0 +1,14 @@
+# Not needed by the running service
+.env
+venv/
+.venv/
+__pycache__/
+scripts/
+training/
+README.md
+# Old ChromaDB data (only used by scripts/migrate_chroma_to_mongo.py)
+knowledge_base/vector_db/
+
+# The root .gitignore excludes *.onnx, but the service needs these model files, so upload them
+!models/skin_disease_model.onnx
+!models/embeddings/**/*.onnx
