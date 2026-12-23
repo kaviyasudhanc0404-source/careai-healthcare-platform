@@ -415,9 +415,9 @@ Doctor model must include:
 ---
 
 ## 📚 Related Documentation
-- [DOCTOR_APPROVAL_SYSTEM.md](./DOCTOR_APPROVAL_SYSTEM.md) - Original approval system
-- [DOCTOR_EMAIL_NOTIFICATION_FEATURE.md](./DOCTOR_EMAIL_NOTIFICATION_FEATURE.md) - Email notifications
-- [QUICK_START.md](./QUICK_START.md) - Getting started guide
+- [Doctor Auto-Deletion](./DOCTOR_AUTO_DELETION.md) - Cleanup of incomplete doctor profiles
+- [Email Setup](./EMAIL_SETUP.md) - SMTP configuration for notification emails
+- [Project README](../README.md) - Getting started
 
 ---
 

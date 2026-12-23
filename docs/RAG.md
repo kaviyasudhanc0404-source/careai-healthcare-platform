@@ -51,14 +51,14 @@ The RAG system enhances the chatbot by:
                                     │
                                     ▼
 ┌─────────────────────────────────────────────────────────────────────┐
-│                     ML SERVICE (Python/Flask)                        │
+│                     ML SERVICE (Python/FastAPI)                      │
 │  ┌─────────────────────────────────────────────────────────────┐   │
 │  │                    RAG Service Module                        │   │
 │  │  ┌───────────────┐  ┌───────────────┐  ┌─────────────────┐  │   │
 │  │  │ Document      │  │ Embedding     │  │ Vector Store    │  │   │
-│  │  │ Loader        │  │ Model         │  │ (ChromaDB)      │  │   │
-│  │  │ (PDF, TXT)    │  │ (Sentence-    │  │                 │  │   │
-│  │  │               │  │  Transformers)│  │                 │  │   │
+│  │  │ Loader        │  │ Model         │  │ (MongoDB Atlas  │  │   │
+│  │  │ (PDF, TXT)    │  │ (fastembed,   │  │  Vector Search) │  │   │
+│  │  │               │  │  MiniLM ONNX) │  │                 │  │   │
 │  │  └───────────────┘  └───────────────┘  └─────────────────┘  │   │
 │  │                                                              │   │
 │  │  ┌───────────────────────────────────────────────────────┐  │   │
@@ -102,7 +102,7 @@ cp .env.example .env
 # Edit .env and add your GROQ_API_KEY
 
 # Run the service
-python app.py
+fastapi dev main.py --port 5000
 ```
 
 ### 2. Backend Setup
@@ -153,7 +153,7 @@ GROQ_API_KEY=your_groq_api_key_here
 | `/api/rag/index` | POST | Index new documents |
 | `/api/rag/stats` | GET | Get RAG statistics |
 
-### RAG Endpoints (Backend - Port 5081)
+### RAG Endpoints (Backend - Port 5086)
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
@@ -214,11 +214,11 @@ To add more medical knowledge:
 | Component | Technology |
 |-----------|------------|
 | Backend | Node.js, Express, TypeScript |
-| ML Service | Python, Flask |
-| LLM | Groq API (llama-3.1-8b-instant) |
-| Embeddings | SentenceTransformers (all-MiniLM-L6-v2) |
-| Vector DB | ChromaDB |
-| Framework | LangChain |
+| ML Service | Python, FastAPI |
+| LLM | Groq API (openai/gpt-oss-20b) |
+| Embeddings | fastembed (all-MiniLM-L6-v2, ONNX) |
+| Vector DB | MongoDB Atlas Vector Search |
+| Text splitting | langchain-text-splitters |
 | Database | MongoDB |
 | Frontend | React, TypeScript, TailwindCSS |
 

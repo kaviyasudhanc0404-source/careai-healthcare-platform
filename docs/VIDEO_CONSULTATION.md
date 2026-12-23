@@ -217,7 +217,7 @@ Response: { sessions: [...] }
 ### Modified Files
 1. **BookingDialog.tsx**: Added video consultation type selector and slot fetching
 2. **PatientAppointments.tsx**: Added "Join Video Call" button for video appointments
-3. **PatientRequests_NEW.tsx**: Added "Join Video Call" button for doctors
+3. **DoctorAppointments.tsx**: Added "Join Video Call" button for doctors
 4. **appointments.ts (backend)**: Auto-creates VideoConsultation on accept
 5. **App.tsx**: Added video consultation routes
 
