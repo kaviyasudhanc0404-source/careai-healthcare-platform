@@ -1,0 +1,334 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* CareAI Healthcare Design System - All colors MUST be HSL */
+
+@layer base {
+  :root {
+    /* Healthcare Background System */
+    --background: 210 40% 98%;
+    --foreground: 215 25% 27%;
+    --background-secondary: 210 30% 96%;
+    
+    /* Medical Card System */
+    --card: 0 0% 100%;
+    --card-foreground: 215 25% 27%;
+    --card-accent: 210 40% 98%;
+    
+    /* Healthcare Primary - Teal Theme (#06b6d4) */
+    --primary: 187 71% 43%;
+    --primary-foreground: 0 0% 100%;
+    --primary-hover: 187 71% 38%;
+    --primary-light: 187 71% 53%;
+    
+    /* Healthcare Secondary - Medical Teal */
+    --secondary: 180 65% 45%;
+    --secondary-foreground: 0 0% 100%;
+    --secondary-hover: 180 65% 40%;
+    --secondary-light: 180 65% 55%;
+    
+    /* Healthcare Accent - Trust Green */
+    --accent: 160 75% 45%;
+    --accent-foreground: 0 0% 100%;
+    --accent-hover: 160 75% 40%;
+    
+    /* Medical Interface Elements */
+    --muted: 210 40% 94%;
+    --muted-foreground: 215 16% 47%;
+    --border: 215 20% 88%;
+    --input: 0 0% 100%;
+    --input-border: 215 20% 85%;
+    --ring: 200 85% 55%;
+    
+    /* Healthcare Status Colors */
+    --success: 160 75% 45%;
+    --success-foreground: 0 0% 100%;
+    --warning: 35 95% 55%;
+    --warning-foreground: 35 95% 15%;
+    --destructive: 0 75% 55%;
+    --destructive-foreground: 0 0% 100%;
+    
+    /* Popover System */
+    --popover: 0 0% 100%;
+    --popover-foreground: 215 25% 27%;
+    
+    /* Design Tokens */
+    --radius: 0.75rem;
+    
+    /* Healthcare Gradients */
+    --gradient-primary: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary-light)));
+    --gradient-secondary: linear-gradient(135deg, hsl(var(--secondary)), hsl(var(--secondary-light)));
+    --gradient-hero: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--secondary)) 100%);
+    --gradient-subtle: linear-gradient(180deg, hsl(var(--background)) 0%, hsl(var(--muted)) 100%);
+    
+    /* Healthcare Shadows */
+    --shadow-soft: 0 2px 10px -2px hsl(var(--primary) / 0.1);
+    --shadow-medium: 0 8px 25px -5px hsl(var(--primary) / 0.15);
+    --shadow-strong: 0 15px 35px -5px hsl(var(--primary) / 0.2);
+    
+    /* Animation Transitions */
+    --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    --transition-bounce: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+
+    --sidebar-background: 0 0% 98%;
+
+    --sidebar-foreground: 240 5.3% 26.1%;
+
+    --sidebar-primary: 240 5.9% 10%;
+
+    --sidebar-primary-foreground: 0 0% 98%;
+
+    --sidebar-accent: 240 4.8% 95.9%;
+
+    --sidebar-accent-foreground: 240 5.9% 10%;
+
+    --sidebar-border: 220 13% 91%;
+
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+
+  .dark {
+    --background: 222.2 84% 4.9%;
+    --foreground: 210 40% 98%;
+
+    --card: 222.2 84% 4.9%;
+    --card-foreground: 210 40% 98%;
+
+    --popover: 222.2 84% 4.9%;
+    --popover-foreground: 210 40% 98%;
+
+    --primary: 210 40% 98%;
+    --primary-foreground: 222.2 47.4% 11.2%;
+
+    --secondary: 217.2 32.6% 17.5%;
+    --secondary-foreground: 210 40% 98%;
+
+    --muted: 217.2 32.6% 17.5%;
+    --muted-foreground: 215 20.2% 65.1%;
+
+    --accent: 217.2 32.6% 17.5%;
+    --accent-foreground: 210 40% 98%;
+
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 217.2 32.6% 17.5%;
+    --input: 217.2 32.6% 17.5%;
+    --ring: 212.7 26.8% 83.9%;
+    --sidebar-background: 240 5.9% 10%;
+    --sidebar-foreground: 240 4.8% 95.9%;
+    --sidebar-primary: 224.3 76.3% 48%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 3.7% 15.9%;
+    --sidebar-accent-foreground: 240 4.8% 95.9%;
+    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-inter;
+    font-feature-settings: 'rlig' 1, 'calt' 1;
+  }
+  
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@layer components {
+  /* Healthcare Gradients */
+  .bg-gradient-hero {
+    background: var(--gradient-hero);
+  }
+  
+  .bg-gradient-primary {
+    background: var(--gradient-primary);
+  }
+  
+  .bg-gradient-secondary {
+    background: var(--gradient-secondary);
+  }
+  
+  .bg-gradient-subtle {
+    background: var(--gradient-subtle);
+  }
+  
+  /* Healthcare Shadows */
+  .shadow-medical-soft {
+    box-shadow: var(--shadow-soft);
+  }
+  
+  .shadow-medical-medium {
+    box-shadow: var(--shadow-medium);
+  }
+  
+  .shadow-medical-strong {
+    box-shadow: var(--shadow-strong);
+  }
+  
+  /* Healthcare Animation */
+  .transition-medical {
+    transition: var(--transition-smooth);
+  }
+  
+  .transition-bounce {
+    transition: var(--transition-bounce);
+  }
+  
+  /* Medical Card Components */
+  .medical-card {
+    @apply bg-card border border-border rounded-2xl p-6 shadow-medical-soft transition-medical hover:shadow-medical-medium;
+  }
+  
+  .chat-message {
+    @apply rounded-2xl p-4 max-w-xs transition-medical;
+  }
+  
+  .chat-user {
+    @apply bg-gradient-primary text-primary-foreground ml-auto;
+  }
+  
+  .chat-ai {
+    @apply bg-muted text-muted-foreground;
+  }
+  
+  /* Healthcare Buttons */
+  .btn-medical-primary {
+    @apply bg-gradient-primary hover:opacity-90 text-primary-foreground font-semibold py-3 px-6 rounded-xl shadow-medical-soft hover:shadow-medical-medium transition-medical;
+  }
+  
+  .btn-medical-secondary {
+    @apply bg-gradient-secondary hover:opacity-90 text-secondary-foreground font-semibold py-3 px-6 rounded-xl shadow-medical-soft hover:shadow-medical-medium transition-medical;
+  }
+  
+  .btn-medical-outline {
+    @apply border-2 border-primary text-primary hover:bg-primary hover:text-primary-foreground font-semibold py-3 px-6 rounded-xl transition-medical;
+  }
+}
+
+@layer utilities {
+  /* Healthcare Spacing */
+  .container-medical {
+    @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+  }
+  
+  /* Animations */
+  .animate-fade-in {
+    animation: fadeIn 0.6s ease-out;
+  }
+  
+  .animate-slide-up {
+    animation: slideUp 0.6s ease-out;
+  }
+  
+  .animate-float {
+    animation: float 3s ease-in-out infinite;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes blob {
+  0%, 100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(30px, -50px) scale(1.1);
+  }
+  66% {
+    transform: translate(-20px, 20px) scale(0.9);
+  }
+}
+
+@layer utilities {
+  .animate-blob {
+    animation: blob 7s infinite;
+  }
+  
+  .animation-delay-2000 {
+    animation-delay: 2s;
+  }
+  
+  .animation-delay-4000 {
+    animation-delay: 4s;
+  }
+}
+
+/* Custom Scrollbar Styles for Review Section */
+.scroll-smooth::-webkit-scrollbar {
+  height: 6px;
+}
+
+@media (min-width: 640px) {
+  .scroll-smooth::-webkit-scrollbar {
+    height: 8px;
+  }
+}
+
+.scroll-smooth::-webkit-scrollbar-track {
+  background: hsl(var(--muted));
+  border-radius: 4px;
+  margin: 0 4px;
+}
+
+.scroll-smooth::-webkit-scrollbar-thumb {
+  background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--secondary)));
+  border-radius: 4px;
+  transition: background 0.3s ease;
+}
+
+.scroll-smooth::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(135deg, hsl(var(--primary-hover)), hsl(var(--secondary-hover)));
+}
+
+/* Smooth scrolling for all containers */
+.scroll-smooth {
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Text line clamping utility */
+.line-clamp-4 {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
