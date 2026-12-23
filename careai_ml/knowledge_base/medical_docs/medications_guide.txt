@@ -1,0 +1,232 @@
+# Medication Information Guide
+
+## Common Over-the-Counter Medications
+
+### Pain Relievers
+
+#### Acetaminophen (Tylenol)
+**Uses:** Mild to moderate pain, fever reduction
+**Dosage:** Adults: 325-650mg every 4-6 hours, max 3000mg/day
+**Warnings:** 
+- Do not exceed recommended dose (liver damage risk)
+- Avoid with alcohol consumption
+- Check other medications for acetaminophen content
+**Contraindications:** Liver disease, chronic alcohol use
+
+#### Ibuprofen (Advil, Motrin)
+**Uses:** Pain, inflammation, fever
+**Dosage:** Adults: 200-400mg every 4-6 hours, max 1200mg/day (OTC)
+**Warnings:**
+- Take with food to reduce stomach upset
+- May increase cardiovascular risk with long-term use
+- Can cause stomach bleeding
+**Contraindications:** Aspirin allergy, stomach ulcers, kidney disease, heart disease
+
+#### Aspirin
+**Uses:** Pain, fever, inflammation, heart attack prevention (low-dose)
+**Dosage:** Adults: 325-650mg every 4-6 hours for pain
+**Warnings:**
+- Can cause stomach bleeding
+- Not recommended for children (Reye's syndrome risk)
+- Discontinue before surgery
+**Contraindications:** Bleeding disorders, aspirin allergy, active ulcers
+
+### Antihistamines
+
+#### Diphenhydramine (Benadryl)
+**Uses:** Allergies, insomnia, motion sickness
+**Dosage:** Adults: 25-50mg every 4-6 hours
+**Warnings:**
+- Causes drowsiness - don't drive
+- Avoid alcohol
+- Use caution in elderly (confusion risk)
+**Contraindications:** Glaucoma, urinary retention, severe liver disease
+
+#### Cetirizine (Zyrtec)
+**Uses:** Allergies, hives
+**Dosage:** Adults: 5-10mg once daily
+**Warnings:** May cause drowsiness in some people
+**Contraindications:** Kidney disease (dose adjustment needed)
+
+#### Loratadine (Claritin)
+**Uses:** Allergies
+**Dosage:** Adults: 10mg once daily
+**Warnings:** Generally non-drowsy
+**Contraindications:** Severe liver disease
+
+### Digestive Medications
+
+#### Omeprazole (Prilosec)
+**Uses:** GERD, stomach ulcers, heartburn
+**Dosage:** 20mg once daily, typically for 4-8 weeks
+**Warnings:**
+- Long-term use may affect calcium/magnesium absorption
+- May increase risk of bone fractures
+- Can mask stomach cancer symptoms
+**Contraindications:** None absolute, but discuss with doctor for long-term use
+
+#### Ranitidine/Famotidine (H2 Blockers)
+**Uses:** Heartburn, GERD, stomach ulcers
+**Dosage:** Famotidine: 10-20mg twice daily
+**Warnings:** Generally well-tolerated
+**Contraindications:** Kidney disease (dose adjustment)
+
+#### Loperamide (Imodium)
+**Uses:** Diarrhea
+**Dosage:** 4mg initially, then 2mg after each loose stool, max 8mg/day (OTC)
+**Warnings:**
+- Don't use for bloody diarrhea or fever
+- Can cause constipation
+- Don't exceed recommended dose
+**Contraindications:** Bacterial diarrhea, C. diff infection
+
+### Cough and Cold Medications
+
+#### Dextromethorphan (DM)
+**Uses:** Cough suppressant
+**Dosage:** Adults: 10-20mg every 4 hours or 30mg every 6-8 hours
+**Warnings:**
+- May cause drowsiness
+- Don't use with MAOIs
+**Contraindications:** MAOIs, serotonin syndrome risk
+
+#### Guaifenesin (Mucinex)
+**Uses:** Expectorant (loosens mucus)
+**Dosage:** Adults: 200-400mg every 4 hours
+**Warnings:** Drink plenty of fluids
+**Contraindications:** None significant
+
+#### Pseudoephedrine (Sudafed)
+**Uses:** Nasal congestion
+**Dosage:** Adults: 30-60mg every 4-6 hours
+**Warnings:**
+- May cause insomnia, nervousness
+- Raises blood pressure
+- Requires ID to purchase
+**Contraindications:** High blood pressure, heart disease, MAOIs, glaucoma
+
+## Common Prescription Medications
+
+### Antibiotics
+
+#### Amoxicillin
+**Uses:** Bacterial infections (respiratory, urinary, skin, ear)
+**Common dosage:** 250-500mg three times daily
+**Duration:** Typically 7-10 days
+**Warnings:**
+- Complete full course
+- May cause diarrhea
+- Check for penicillin allergy
+**Interactions:** May reduce effectiveness of birth control
+
+#### Azithromycin (Z-Pack)
+**Uses:** Respiratory infections, STIs, skin infections
+**Common dosage:** 500mg day 1, then 250mg days 2-5
+**Warnings:**
+- Can cause heart rhythm changes
+- May cause GI upset
+**Interactions:** Antacids (space by 2 hours)
+
+#### Ciprofloxacin (Cipro)
+**Uses:** UTIs, respiratory infections, certain bacterial infections
+**Warnings:**
+- May cause tendon damage
+- Avoid in children/adolescents
+- Sun sensitivity
+**Contraindications:** Myasthenia gravis, tendon problems
+
+### Blood Pressure Medications
+
+#### Lisinopril (ACE Inhibitor)
+**Uses:** High blood pressure, heart failure
+**Common dosage:** 10-40mg once daily
+**Warnings:**
+- May cause dry cough
+- Monitor potassium levels
+- Don't use in pregnancy
+**Contraindications:** Pregnancy, angioedema history
+
+#### Amlodipine (Calcium Channel Blocker)
+**Uses:** High blood pressure, angina
+**Common dosage:** 5-10mg once daily
+**Warnings:**
+- May cause ankle swelling
+- Grapefruit interaction
+**Contraindications:** Severe aortic stenosis
+
+#### Metoprolol (Beta Blocker)
+**Uses:** High blood pressure, heart failure, angina
+**Common dosage:** 25-100mg twice daily
+**Warnings:**
+- Don't stop suddenly
+- May mask hypoglycemia symptoms
+- May cause fatigue
+**Contraindications:** Severe bradycardia, heart block, severe asthma
+
+### Diabetes Medications
+
+#### Metformin
+**Uses:** Type 2 diabetes
+**Common dosage:** 500-2000mg daily in divided doses
+**Warnings:**
+- Take with food
+- May cause GI upset initially
+- Hold before contrast dye procedures
+**Contraindications:** Kidney disease (severe), acidosis
+
+#### Glipizide (Sulfonylurea)
+**Uses:** Type 2 diabetes
+**Common dosage:** 5-20mg daily
+**Warnings:**
+- Risk of hypoglycemia
+- Take 30 minutes before meals
+**Contraindications:** Type 1 diabetes, DKA
+
+### Cholesterol Medications
+
+#### Atorvastatin (Lipitor)
+**Uses:** High cholesterol, cardiovascular protection
+**Common dosage:** 10-80mg once daily
+**Warnings:**
+- Monitor liver function
+- May cause muscle pain (report immediately)
+- Grapefruit interaction
+**Contraindications:** Active liver disease, pregnancy
+
+### Mental Health Medications
+
+#### Sertraline (Zoloft)
+**Uses:** Depression, anxiety, PTSD, OCD
+**Common dosage:** 50-200mg once daily
+**Warnings:**
+- May worsen symptoms initially
+- Don't stop suddenly
+- Black box warning for suicidality in youth
+**Interactions:** MAOIs (contraindicated)
+
+#### Fluoxetine (Prozac)
+**Uses:** Depression, anxiety, OCD, bulimia
+**Common dosage:** 20-80mg once daily
+**Warnings:**
+- Long half-life
+- Similar warnings to sertraline
+**Interactions:** MAOIs, certain migraine medications
+
+## Drug Interaction Warnings
+
+### Common Dangerous Combinations
+1. **Warfarin + NSAIDs**: Increased bleeding risk
+2. **ACE inhibitors + Potassium supplements**: Hyperkalemia
+3. **SSRIs + MAOIs**: Serotonin syndrome (potentially fatal)
+4. **Metformin + Contrast dye**: Lactic acidosis risk
+5. **Statins + Grapefruit**: Increased statin levels/toxicity
+6. **Blood thinners + Aspirin**: Increased bleeding
+7. **Sedatives + Alcohol**: Respiratory depression
+8. **Fluoroquinolones + NSAIDs**: Seizure risk
+
+### Food-Drug Interactions
+- **Grapefruit**: Affects many medications (statins, calcium channel blockers)
+- **Vitamin K foods**: Affects warfarin (leafy greens)
+- **Dairy**: Reduces absorption of some antibiotics
+- **Alcohol**: Interacts with many medications
+- **Tyramine-rich foods + MAOIs**: Hypertensive crisis

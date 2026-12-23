@@ -1,0 +1,162 @@
+# Common Medical Conditions and Symptoms Guide
+
+## Respiratory Conditions
+
+### Common Cold
+**Symptoms:** Runny nose, sneezing, sore throat, mild cough, low-grade fever
+**Duration:** 7-10 days typically
+**Treatment:** Rest, fluids, over-the-counter cold medications
+**When to see a doctor:** Symptoms lasting more than 10 days, high fever, difficulty breathing
+
+### Influenza (Flu)
+**Symptoms:** High fever (100-104°F), body aches, chills, fatigue, headache, dry cough
+**Duration:** 1-2 weeks
+**Treatment:** Rest, fluids, antiviral medications if caught early
+**When to see a doctor:** Difficulty breathing, chest pain, confusion, persistent vomiting
+
+### Bronchitis
+**Symptoms:** Persistent cough with mucus, chest discomfort, fatigue, shortness of breath, low fever
+**Duration:** Acute: 1-3 weeks; Chronic: ongoing
+**Treatment:** Rest, fluids, cough suppressants, bronchodilators
+**When to see a doctor:** Cough lasting more than 3 weeks, blood in mucus, high fever
+
+### Pneumonia
+**Symptoms:** High fever, cough with phlegm, chest pain when breathing, shortness of breath, fatigue
+**Severity:** Can be life-threatening, especially in elderly and immunocompromised
+**Treatment:** Antibiotics for bacterial pneumonia, hospitalization may be required
+**When to see a doctor:** Immediately if suspected - this is a serious condition
+
+## Cardiovascular Conditions
+
+### Hypertension (High Blood Pressure)
+**Symptoms:** Often none (silent killer), headaches, shortness of breath, nosebleeds
+**Risk factors:** Family history, obesity, high sodium intake, sedentary lifestyle
+**Treatment:** Lifestyle changes, antihypertensive medications
+**Target:** Below 120/80 mmHg for most adults
+
+### Heart Attack
+**Symptoms:** Chest pain/pressure, pain radiating to arm/jaw, shortness of breath, cold sweat, nausea
+**Action:** CALL EMERGENCY SERVICES IMMEDIATELY
+**Risk factors:** High blood pressure, high cholesterol, diabetes, smoking, obesity
+
+### Angina
+**Symptoms:** Chest pain or discomfort, triggered by physical activity or stress
+**Types:** Stable angina (predictable), Unstable angina (unpredictable, more serious)
+**Treatment:** Nitroglycerin, lifestyle changes, procedures if needed
+
+## Digestive Conditions
+
+### Gastroesophageal Reflux Disease (GERD)
+**Symptoms:** Heartburn, regurgitation, difficulty swallowing, chest pain, chronic cough
+**Treatment:** Antacids, H2 blockers, proton pump inhibitors, lifestyle changes
+**Lifestyle modifications:** Avoid trigger foods, don't lie down after eating, elevate head while sleeping
+
+### Irritable Bowel Syndrome (IBS)
+**Symptoms:** Abdominal pain, bloating, gas, diarrhea or constipation (or both)
+**Triggers:** Stress, certain foods, hormonal changes
+**Treatment:** Dietary changes (low FODMAP diet), stress management, medications
+
+### Gastritis
+**Symptoms:** Upper abdominal pain, nausea, vomiting, bloating, loss of appetite
+**Causes:** H. pylori infection, NSAIDs, alcohol, stress
+**Treatment:** Antibiotics (if H. pylori), acid reducers, avoiding irritants
+
+## Musculoskeletal Conditions
+
+### Osteoarthritis
+**Symptoms:** Joint pain, stiffness (especially in morning), reduced flexibility, bone spurs
+**Common locations:** Knees, hips, hands, spine
+**Treatment:** Exercise, weight management, pain relievers, physical therapy
+
+### Rheumatoid Arthritis
+**Symptoms:** Joint pain and swelling (usually symmetric), morning stiffness lasting hours, fatigue
+**Nature:** Autoimmune condition
+**Treatment:** DMARDs, biologics, corticosteroids, physical therapy
+
+### Lower Back Pain
+**Symptoms:** Dull aching or sharp pain, muscle spasms, limited mobility
+**Causes:** Muscle strain, disc problems, arthritis, poor posture
+**Treatment:** Rest, heat/cold therapy, physical therapy, pain medications
+
+## Endocrine Conditions
+
+### Type 2 Diabetes
+**Symptoms:** Increased thirst, frequent urination, fatigue, blurred vision, slow wound healing
+**Risk factors:** Obesity, family history, sedentary lifestyle, age over 45
+**Treatment:** Lifestyle changes, metformin, other diabetes medications, insulin if needed
+**Target A1C:** Below 7% for most adults
+
+### Hypothyroidism
+**Symptoms:** Fatigue, weight gain, cold sensitivity, dry skin, depression, constipation
+**Diagnosis:** TSH blood test
+**Treatment:** Levothyroxine (thyroid hormone replacement)
+
+### Hyperthyroidism
+**Symptoms:** Weight loss, rapid heartbeat, anxiety, tremors, heat sensitivity, sweating
+**Causes:** Graves' disease, thyroid nodules
+**Treatment:** Antithyroid medications, radioactive iodine, surgery
+
+## Neurological Conditions
+
+### Migraine
+**Symptoms:** Severe headache (often one-sided), nausea, light/sound sensitivity, visual disturbances
+**Triggers:** Stress, certain foods, hormonal changes, lack of sleep
+**Treatment:** Pain relievers, triptans, preventive medications
+
+### Tension Headache
+**Symptoms:** Dull, aching head pain, sensation of tightness across forehead, tender scalp
+**Triggers:** Stress, poor posture, eye strain
+**Treatment:** OTC pain relievers, stress management, adequate sleep
+
+## Skin Conditions
+
+### Eczema (Atopic Dermatitis)
+**Symptoms:** Dry, itchy skin, red patches, thickened skin, small raised bumps
+**Triggers:** Allergens, irritants, stress, dry weather
+**Treatment:** Moisturizers, topical corticosteroids, antihistamines
+
+### Psoriasis
+**Symptoms:** Red patches with silvery scales, dry cracked skin, itching, burning
+**Types:** Plaque, guttate, inverse, pustular, erythrodermic
+**Treatment:** Topical treatments, phototherapy, systemic medications
+
+### Acne
+**Symptoms:** Whiteheads, blackheads, pimples, cysts, nodules
+**Causes:** Hormones, bacteria, excess oil, clogged pores
+**Treatment:** Topical treatments (benzoyl peroxide, retinoids), antibiotics, isotretinoin for severe cases
+
+## Mental Health Conditions
+
+### Depression
+**Symptoms:** Persistent sadness, loss of interest, sleep changes, fatigue, difficulty concentrating
+**Duration:** Symptoms lasting more than 2 weeks may indicate clinical depression
+**Treatment:** Therapy (CBT), antidepressants, lifestyle changes
+
+### Anxiety Disorders
+**Symptoms:** Excessive worry, restlessness, difficulty concentrating, sleep problems, physical symptoms
+**Types:** Generalized anxiety, panic disorder, social anxiety, phobias
+**Treatment:** Therapy, medications (SSRIs, benzodiazepines), relaxation techniques
+
+## Allergic Conditions
+
+### Allergic Rhinitis (Hay Fever)
+**Symptoms:** Sneezing, runny nose, itchy eyes, nasal congestion
+**Triggers:** Pollen, dust mites, pet dander, mold
+**Treatment:** Antihistamines, nasal corticosteroids, allergen avoidance
+
+### Food Allergies
+**Common allergens:** Peanuts, tree nuts, milk, eggs, wheat, soy, fish, shellfish
+**Symptoms:** Hives, swelling, digestive issues, anaphylaxis (severe)
+**Treatment:** Strict avoidance, epinephrine for severe reactions
+
+## Infectious Diseases
+
+### Urinary Tract Infection (UTI)
+**Symptoms:** Burning urination, frequent urination, cloudy urine, pelvic pain
+**Treatment:** Antibiotics
+**Prevention:** Stay hydrated, urinate after intercourse, avoid irritating products
+
+### Strep Throat
+**Symptoms:** Severe sore throat, fever, swollen lymph nodes, white patches on tonsils
+**Diagnosis:** Rapid strep test or throat culture
+**Treatment:** Antibiotics (penicillin or amoxicillin)
