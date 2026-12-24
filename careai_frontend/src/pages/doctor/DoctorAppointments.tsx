@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { motion, AnimatePresence } from 'framer-motion';
-import { format } from 'date-fns';
+import { format, startOfDay } from 'date-fns';
 import {
   Calendar as CalendarIcon,
   ArrowLeft,
@@ -150,10 +150,10 @@ const DoctorAppointments: React.FC = () => {
   const handleCancelAppointment = async (appointmentId: string) => {
     try {
       await apiFetch(`/api/appointments/${appointmentId}/cancel`, { method: 'PUT' });
-      toast.error('Appointment cancelled.');
+      toast.success('Appointment cancelled. The patient has been notified.');
       fetchAppointments();
     } catch (error) {
-      toast.error('Failed to cancel appointment');
+      toast.error(error instanceof Error ? error.message : 'Failed to cancel appointment');
     }
   };
 
@@ -1108,7 +1108,7 @@ const DoctorAppointments: React.FC = () => {
                         mode="single"
                         selected={newDate}
                         onSelect={setNewDate}
-                        disabled={(date) => date < new Date()}
+                        disabled={(date) => date < startOfDay(new Date())}
                         initialFocus
                       />
                     </PopoverContent>

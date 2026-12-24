@@ -3,14 +3,22 @@ import { VideoConsultation } from '../models/VideoConsultation.js';
 import { Appointment } from '../models/Appointment.js';
 import { Doctor } from '../models/Doctor.js';
 import { requireAuth } from '../middleware/auth.js';
+import mongoose from 'mongoose';
+import { env } from '../config/env.js';
 import {
   getJitsiClientConfig,
   createJitsiJoinDetails,
-  calculateVideoSlots,
-  calculateInPersonSlots,
   isWithinConsultationWindow,
   calculateRemainingTime
 } from '../services/jitsiService.js';
+import {
+  BOOKABLE_TYPES,
+  BookingError,
+  MIN_LEAD_MINUTES,
+  getDaySlots,
+  validateBookingDate,
+} from '../services/bookingService.js';
+import { clinicNow } from '../lib/clinicTime.js';
 import {
   getOrCreateVideoSession,
   requireVideoSession,
@@ -22,85 +30,41 @@ import { sendVideoConsultationEnded } from '../services/videoEmailService.js';
 const router = Router();
 
 /**
- * Get available slots for video consultation
- * Implements 15-minute slots with 10-minute gaps
+ * Free, still-bookable slots for one doctor, date and consultation type.
+ * Video: 15-minute sessions with a 10-minute gap. In-person: 30 minutes.
+ * Times already passed (or starting within MIN_LEAD_MINUTES) are never offered.
  */
 router.get('/available-slots/:doctorId/:date', requireAuth, async (req, res) => {
   try {
     const { doctorId, date } = req.params;
-    const { consultationType = 'video' } = req.query;
-    
+    const consultationType = String(req.query.consultationType || 'video');
+    if (!(BOOKABLE_TYPES as readonly string[]).includes(consultationType)) {
+      return res.status(400).json({ message: 'Unknown consultation type' });
+    }
+    if (!mongoose.isValidObjectId(doctorId)) return res.status(404).json({ message: 'Doctor not found' });
+
     const doctor = await Doctor.findById(doctorId);
-    if (!doctor) {
+    if (!doctor || !doctor.isApproved || doctor.isBlocked) {
       return res.status(404).json({ message: 'Doctor not found' });
     }
-    
-    // Get day of week
-    const requestedDate = new Date(date);
-    const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-    const dayName = dayNames[requestedDate.getDay()];
-    
-    // Check doctor availability for this day
-    const dayAvailability = doctor.availability?.find(
-      a => a.day.toLowerCase() === dayName && a.enabled
-    );
-    
-    if (!dayAvailability) {
-      return res.json({
-        availableSlots: [],
-        bookedSlots: [],
-        isAvailable: false,
-        message: `Doctor is not available on ${dayName}`
-      });
+
+    const now = clinicNow();
+    const clock = { today: now.date, nowMinutes: now.minutes, timezone: env.appTimezone, minLeadMinutes: MIN_LEAD_MINUTES };
+    try {
+      validateBookingDate(date);
+    } catch (e) {
+      if (!(e instanceof BookingError)) throw e;
+      return res.json({ ...clock, availableSlots: [], bookedSlots: [], isAvailable: false, reason: e.code, message: e.message });
     }
-    
-    // Get all existing bookings for this doctor on this date
-    const existingAppointments = await Appointment.find({
-      doctor: doctorId,
-      preferredDate: date,
-      status: { $in: ['pending', 'confirmed'] }
-    });
-    
-    const existingBookings = existingAppointments.map(apt => ({
-      time: apt.preferredTime,
-      consultationType: apt.consultationType
-    }));
-    
-    // Calculate available slots based on consultation type
-    let availableSlots: string[];
-    if (consultationType === 'video') {
-      availableSlots = calculateVideoSlots(
-        dayAvailability.start,
-        dayAvailability.end,
-        existingBookings
-      );
-    } else {
-      availableSlots = calculateInPersonSlots(
-        dayAvailability.start,
-        dayAvailability.end,
-        existingBookings
-      );
-    }
-    
-    // Get booked slots
-    const bookedSlots = existingBookings.map(b => b.time);
-    
-    // Check if doctor has reached max patients
-    const maxPatientsPerDay = doctor.maxPatientsPerDay || 8;
-    const currentBookings = existingAppointments.length;
-    const isFullyBooked = currentBookings >= maxPatientsPerDay;
-    
+
+    const day = await getDaySlots(doctor, date, consultationType);
     return res.json({
-      availableSlots: isFullyBooked ? [] : availableSlots,
-      allSlots: availableSlots,
-      bookedSlots,
-      isAvailable: availableSlots.length > 0 && !isFullyBooked,
-      isFullyBooked,
-      maxPatientsPerDay,
-      currentBookingsCount: currentBookings,
-      remainingSlots: maxPatientsPerDay - currentBookings,
-      dayAvailability,
-      consultationType
+      ...clock,
+      ...day,
+      allSlots: day.availableSlots,
+      isFullyBooked: day.reason === 'fully_booked',
+      remainingSlots: Math.max(0, day.maxPatientsPerDay - day.currentBookingsCount),
+      consultationType,
     });
   } catch (error) {
     console.error('Error fetching available slots:', error);
