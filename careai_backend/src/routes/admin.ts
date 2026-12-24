@@ -11,14 +11,15 @@ import { notifyUsers, NotificationData } from '../services/notificationService.j
 import { isEmailConfigured } from '../lib/brevoMail.js';
 import { env } from '../config/env.js';
 import bcrypt from 'bcryptjs';
+import { clinicToday } from '../lib/clinicTime.js';
 
 const router = Router();
 
 // Every route in this file is admin-only
 router.use(requireAdmin);
 
-/** Appointments store their date as a local 'YYYY-MM-DD' string */
-const todayDateString = () => new Date().toLocaleDateString('en-CA');
+/** Appointments store their date as a 'YYYY-MM-DD' string in the clinic time zone */
+const todayDateString = clinicToday;
 
 // Get sidebar badge counts
 router.get('/sidebar-badges', async (req: Request, res: Response): Promise<void> => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,7 +9,26 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar, Clock, User, Phone, Mail, FileText, ChevronLeft, ChevronRight, Video, Building } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api';
-import { format, addMonths, subMonths, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, isToday, isBefore, startOfDay } from 'date-fns';
+import { format, addMonths, subMonths, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addDays, parseISO } from 'date-fns';
+
+/** Clinic clock sent by the server with each slot list (dates/times are in the clinic's time zone) */
+interface SlotClock {
+  today: string;
+  nowMinutes: number;
+  minLeadMinutes: number;
+  receivedAt: number;
+}
+
+const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+const toMinutes = (time: string) => {
+  const [h, m] = time.split(':').map(Number);
+  return h * 60 + m;
+};
+const to12h = (time: string) => {
+  const [hours, minutes] = time.split(':');
+  const hour = parseInt(hours, 10);
+  return `${hour % 12 || 12}:${minutes} ${hour >= 12 ? 'PM' : 'AM'}`;
+};
 
 interface BookingDialogProps {
   isOpen: boolean;
@@ -47,8 +66,17 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [availableSlots, setAvailableSlots] = useState<string[]>([]);
-  const [doctorAvailability, setDoctorAvailability] = useState<any>(null);
+  const [doctorAvailability, setDoctorAvailability] = useState<Record<string, boolean> | null>(null);
   const [isDayAvailable, setIsDayAvailable] = useState(true);
+  const [unavailableMessage, setUnavailableMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  // Booking window from the server: the clinic's today and how far ahead patients may book
+  const [bookingWindow, setBookingWindow] = useState({ today: format(new Date(), 'yyyy-MM-dd'), maxDaysAhead: 90 });
+  const [slotClock, setSlotClock] = useState<SlotClock | null>(null);
+  // Re-render every 30 s so slots that pass while the dialog is open disappear
+  const [tick, setTick] = useState(0);
+  // Only the newest slot request may update the list (fast date/type changes)
+  const slotRequestId = useRef(0);
 
   useEffect(() => {
     if (isOpen) {
@@ -62,8 +90,33 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
       setIsCalendarOpen(false);
       setAvailableSlots([]);
       setIsDayAvailable(true);
+      setUnavailableMessage('');
+      setSlotClock(null);
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const timer = setInterval(() => setTick((t) => t + 1), 30_000);
+    return () => clearInterval(timer);
+  }, [isOpen]);
+
+  /** Slots still far enough in the future right now (the server list ages while the dialog is open) */
+  const bookableSlots = useMemo(() => {
+    if (!slotClock || formData.preferredDate !== slotClock.today) return availableSlots;
+    const elapsed = Math.floor((Date.now() - slotClock.receivedAt) / 60_000);
+    const earliest = slotClock.nowMinutes + elapsed + slotClock.minLeadMinutes;
+    return availableSlots.filter((time) => toMinutes(time) >= earliest);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [availableSlots, slotClock, formData.preferredDate, tick]);
+
+  // The chosen time just passed: clear it so it cannot be submitted
+  useEffect(() => {
+    if (formData.preferredTime && availableSlots.length > 0 && !bookableSlots.includes(formData.preferredTime)) {
+      setFormData((prev) => ({ ...prev, preferredTime: '' }));
+      toast.error('Time slot no longer available', { description: 'Please choose another time.' });
+    }
+  }, [bookableSlots]);
 
   useEffect(() => {
     if (isOpen && doctor.id) {
@@ -118,58 +171,62 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
       const year = currentMonth.getFullYear();
       const month = currentMonth.getMonth() + 1;
       
-      const response = await apiFetch<{ availableDays: any; availability: any[] }>(
+      const response = await apiFetch<{ availableDays: Record<string, boolean>; availability: any[]; today?: string; maxDaysAhead?: number }>(
         `/api/appointments/doctor-availability/${doctorId}/${year}/${month}`
       );
       
       setDoctorAvailability(response.availableDays);
+      if (response.today) {
+        setBookingWindow({ today: response.today, maxDaysAhead: response.maxDaysAhead ?? 90 });
+      }
     } catch (error) {
       console.error('Failed to fetch doctor availability:', error);
     }
   };
 
   const fetchAvailableSlots = async (date: string, consultationType?: string) => {
+    const requestId = ++slotRequestId.current;
     try {
       setLoadingSlots(true);
       const doctorId = doctor.id;
       const type = consultationType || formData.consultationType || 'in-person';
       
-      // Use video consultation API for proper slot management
       const response = await apiFetch<{ 
         availableSlots: string[];
-        allSlots: string[];
         bookedSlots: string[];
         isAvailable: boolean;
-        isFullyBooked?: boolean;
-        maxPatientsPerDay?: number;
-        currentBookingsCount?: number;
-        remainingSlots?: number;
+        reason?: string;
         message?: string;
-        dayAvailability?: any;
-        consultationType?: string;
-      }>(`/api/video-consultation/available-slots/${doctorId}/${date}?consultationType=${type}`);
+        remainingSlots?: number;
+        today: string;
+        nowMinutes: number;
+        minLeadMinutes: number;
+      }>(`/api/video-consultation/available-slots/${doctorId}/${date}?consultationType=${encodeURIComponent(type)}`);
+      if (requestId !== slotRequestId.current) return; // a newer request is on its way
       
       setAvailableSlots(response.availableSlots || []);
       setBookedSlots(response.bookedSlots || []);
       setIsDayAvailable(response.isAvailable);
+      setUnavailableMessage(response.isAvailable ? '' : response.message || 'The doctor is not available on this date.');
+      setSlotClock({ today: response.today, nowMinutes: response.nowMinutes, minLeadMinutes: response.minLeadMinutes, receivedAt: Date.now() });
       
       if (!response.isAvailable) {
-        const title = response.isFullyBooked ? 'Fully Booked' : 'Doctor Not Available';
-        const description = response.isFullyBooked 
-          ? `Doctor has reached maximum capacity (${response.maxPatientsPerDay} patients) for this date. Please choose another date.`
-          : response.message || 'Doctor is not available on this day';
-        
-        toast.error(title, { description, duration: 4000 });
+        const title = response.reason === 'fully_booked' ? 'Fully Booked'
+          : response.reason === 'no_slots_left' ? 'No Slots Left'
+          : 'Doctor Not Available';
+        toast.error(title, { description: response.message || 'Please choose another date.', duration: 4000 });
       } else if (response.remainingSlots && response.remainingSlots <= 3) {
-        toast.success('Limited Availability', { description: `Only ${response.remainingSlots} slot${response.remainingSlots !== 1 ? 's' : ''} remaining for this date.`, duration: 3000 });
+        toast.success('Limited Availability', { description: `Only ${response.remainingSlots} booking${response.remainingSlots !== 1 ? 's' : ''} left for this date.`, duration: 3000 });
       }
-    } catch (error) {
+    } catch (error: any) {
+      if (requestId !== slotRequestId.current) return;
       console.error('Failed to fetch available slots:', error);
       setAvailableSlots([]);
       setBookedSlots([]);
       setIsDayAvailable(false);
+      setUnavailableMessage(error?.message || 'Could not load time slots. Please try again.');
     } finally {
-      setLoadingSlots(false);
+      if (requestId === slotRequestId.current) setLoadingSlots(false);
     }
   };
 
@@ -228,8 +285,19 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     if (!formData.patientName || !formData.email || !formData.phone || !formData.age || !formData.preferredDate || !formData.preferredTime || !formData.consultationType) {
       toast.error('Missing Information', { description: 'Please fill in all required fields.' });
+      return;
+    }
+    const phoneDigits = formData.phone.replace(/\D/g, '');
+    if (phoneDigits.length < 7 || phoneDigits.length > 15) {
+      toast.error('Invalid Phone Number', { description: 'Please enter a valid phone number.' });
+      return;
+    }
+    const age = Number(formData.age);
+    if (!Number.isInteger(age) || age < 0 || age > 120) {
+      toast.error('Invalid Age', { description: 'Please enter a valid age.' });
       return;
     }
 
@@ -239,19 +307,20 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
       return;
     }
 
-    // Check if selected time slot is booked with this doctor
-    if (bookedSlots.includes(formData.preferredTime)) {
-      toast.error('Time Slot Unavailable', { description: 'This time slot has been booked by another patient. Please select a different time.' });
+    // The slot may have passed while the form was open
+    if (!bookableSlots.includes(formData.preferredTime)) {
+      toast.error('Time Slot Unavailable', { description: 'This time is no longer available. Please select a different time.' });
       return;
     }
 
     // Check if patient already has an appointment at this time with another doctor
     const patientTimeConflict = patientBookedSlots.find(slot => slot.time === formData.preferredTime);
     if (patientTimeConflict) {
-      toast.error('Time Conflict', { description: `You already have an appointment at ${formData.preferredTime} with ${patientTimeConflict.doctorName}. Please select a different time.` });
+      toast.error('Time Conflict', { description: `You already have an appointment at ${to12h(formData.preferredTime)} with ${patientTimeConflict.doctorName}. Please select a different time.` });
       return;
     }
 
+    setSubmitting(true);
     try {
       await apiFetch(
         '/api/appointments',
@@ -259,10 +328,10 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
           method: 'POST',
           body: JSON.stringify({
             doctorId: doctor.id,
-            patientName: formData.patientName,
-            patientEmail: formData.email,
-            patientPhone: formData.phone,
-            patientAge: formData.age,
+            patientName: formData.patientName.trim(),
+            patientEmail: formData.email.trim(),
+            patientPhone: formData.phone.trim(),
+            patientAge: age,
             preferredDate: formData.preferredDate,
             preferredTime: formData.preferredTime,
             consultationType: formData.consultationType,
@@ -271,7 +340,7 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
           })
         }
       );
-      toast.success('Appointment Booked!', { description: `Your appointment with ${doctor.name} has been scheduled successfully.` });
+      toast.success('Appointment Requested!', { description: `Your request with ${doctor.name} for ${format(parseISO(formData.preferredDate), 'PPP')} at ${to12h(formData.preferredTime)} was sent. You will be notified when the doctor confirms.` });
       setFormData({ patientName: '', email: '', phone: '', age: '', preferredDate: '', preferredTime: '', consultationType: '', symptoms: '', notes: '' });
       setSelectedDate(undefined);
       setCurrentMonth(new Date());
@@ -281,6 +350,12 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
       onClose();
     } catch (err: any) {
       toast.error('Booking failed', { description: err?.message || 'Please try again.' });
+      // Someone may have taken the slot: show the current free slots
+      setFormData(prev => ({ ...prev, preferredTime: '' }));
+      fetchAvailableSlots(formData.preferredDate, formData.consultationType);
+      fetchPatientBookedSlots(formData.preferredDate);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -289,8 +364,10 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
   };
 
   const handleDateSelect = (date: Date) => {
+    if (isDateDisabled(date)) return;
     setSelectedDate(date);
-    setFormData(prev => ({ ...prev, preferredDate: format(date, 'yyyy-MM-dd') }));
+    // A time picked for another date may not exist on this one
+    setFormData(prev => ({ ...prev, preferredDate: format(date, 'yyyy-MM-dd'), preferredTime: '' }));
     setIsCalendarOpen(false);
   };
 
@@ -308,26 +385,20 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
     return [...emptyDays, ...days];
   };
 
+  const lastBookableDate = format(addDays(parseISO(bookingWindow.today), bookingWindow.maxDaysAhead), 'yyyy-MM-dd');
+
   const isDateDisabled = (date: Date) => {
-    // Check if date is in the past
-    if (isBefore(startOfDay(date), startOfDay(new Date()))) {
-      return true;
-    }
-
-    // Check if doctor is available on this day of week
-    if (doctorAvailability) {
-      const dayOfWeek = date.getDay();
-      const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-      const dayName = dayNames[dayOfWeek];
-      
-      // If doctor is not available on this day, disable it
-      if (doctorAvailability[dayName] === false) {
-        return true;
-      }
-    }
-
+    const day = format(date, 'yyyy-MM-dd');
+    // Before the clinic's today, or beyond the booking window
+    if (day < bookingWindow.today || day > lastBookableDate) return true;
+    // A day missing from the doctor's schedule is a day off
+    if (doctorAvailability && doctorAvailability[DAY_NAMES[date.getDay()]] !== true) return true;
     return false;
   };
+
+  const canGoToPrevMonth = format(currentMonth, 'yyyy-MM') > bookingWindow.today.slice(0, 7);
+  const canGoToNextMonth = format(currentMonth, 'yyyy-MM') < lastBookableDate.slice(0, 7);
+  const todayDate = parseISO(bookingWindow.today);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -504,13 +575,8 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
                 Consultation Type *
               </Label>
               <Select value={formData.consultationType} onValueChange={(value) => {
-                handleInputChange('consultationType', value);
-                // Reset time slot when consultation type changes
-                handleInputChange('preferredTime', '');
-                // Refetch slots with new consultation type
-                if (formData.preferredDate) {
-                  fetchAvailableSlots(formData.preferredDate, value);
-                }
+                // New type = new slot grid; the effect above refetches the slots
+                setFormData(prev => ({ ...prev, consultationType: value, preferredTime: '' }));
               }}>
                 <SelectTrigger className="h-10 sm:h-11 rounded-xl border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-primary/20 transition-all">
                   <SelectValue placeholder="Select consultation type" />
@@ -579,6 +645,8 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
                           size="icon"
                           className="h-8 w-8 rounded-lg hover:bg-primary/10 transition-all"
                           onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
+                          disabled={!canGoToPrevMonth}
+                          aria-label="Previous month"
                         >
                           <ChevronLeft className="h-4 w-4" />
                         </Button>
@@ -590,6 +658,8 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
                           size="icon"
                           className="h-8 w-8 rounded-lg hover:bg-primary/10 transition-all"
                           onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
+                          disabled={!canGoToNextMonth}
+                          aria-label="Next month"
                         >
                           <ChevronRight className="h-4 w-4" />
                         </Button>
@@ -612,7 +682,7 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
                           }
 
                           const isSelected = selectedDate && isSameDay(day, selectedDate);
-                          const isTodayDate = isToday(day);
+                          const isTodayDate = isSameDay(day, todayDate);
                           const isCurrentMonth = isSameMonth(day, currentMonth);
                           const isDisabled = isDateDisabled(day);
 
@@ -658,7 +728,8 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
                             variant="ghost"
                             size="sm"
                             className="text-xs hover:bg-primary/10 text-primary font-medium rounded-lg"
-                            onClick={() => handleDateSelect(new Date())}
+                            onClick={() => handleDateSelect(todayDate)}
+                            disabled={isDateDisabled(todayDate)}
                           >
                             Today
                           </Button>
@@ -678,7 +749,7 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
                             </div>
                             <div className="flex items-center gap-2 text-xs">
                               <div className="w-3 h-3 rounded bg-slate-300 opacity-30"></div>
-                              <span className="text-slate-600 dark:text-slate-400">Doctor unavailable</span>
+                              <span className="text-slate-600 dark:text-slate-400">Unavailable (day off or outside booking window)</span>
                             </div>
                           </div>
                         </div>
@@ -699,56 +770,36 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
                 <Select 
                   value={formData.preferredTime} 
                   onValueChange={(value) => handleInputChange('preferredTime', value)}
-                  disabled={!formData.preferredDate || loadingSlots || limitReached || !isDayAvailable}
+                  disabled={!formData.consultationType || !formData.preferredDate || loadingSlots || limitReached || !isDayAvailable || bookableSlots.length === 0}
                 >
                   <SelectTrigger className="h-10 sm:h-11 rounded-xl border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-primary/20 transition-all">
                     <SelectValue placeholder={
+                      !formData.consultationType ? "Choose consultation type first" :
+                      !formData.preferredDate ? "Choose a date first" :
                       loadingSlots ? "Loading slots..." : 
-                      !isDayAvailable ? "Doctor not available" :
+                      !isDayAvailable ? "No slots on this date" :
                       limitReached ? "Daily limit reached" : 
-                      availableSlots.length === 0 ? "No slots available" :
+                      bookableSlots.length === 0 ? "No slots left" :
                       "Select time"
                     } />
                   </SelectTrigger>
                   <SelectContent>
-                    {!isDayAvailable ? (
-                      <div className="px-3 py-2 text-sm text-slate-500 text-center">
-                        Doctor is not available on this day
-                      </div>
-                    ) : availableSlots.length === 0 && formData.preferredDate ? (
-                      <div className="px-3 py-2 text-sm text-slate-500 text-center">
-                        All slots are booked for this date
-                      </div>
-                    ) : (
-                      availableSlots.map((time) => {
-                        const patientBooking = patientBookedSlots.find(slot => slot.time === time);
-                        const isPatientBooked = !!patientBooking;
-                        
-                        // Convert 24-hour format to 12-hour format
-                        const [hours, minutes] = time.split(':');
-                        const hour = parseInt(hours);
-                        const ampm = hour >= 12 ? 'PM' : 'AM';
-                        const displayHour = hour % 12 || 12;
-                        const label = `${displayHour}:${minutes} ${ampm}`;
-                        
-                        return (
-                          <SelectItem 
-                            key={time} 
-                            value={time} 
-                            disabled={isPatientBooked}
-                          >
-                            {isPatientBooked ? `${label} (Booked with ${patientBooking.doctorName})` : label}
-                          </SelectItem>
-                        );
-                      })
-                    )}
+                    {bookableSlots.map((time) => {
+                      const patientBooking = patientBookedSlots.find(slot => slot.time === time);
+                      const label = to12h(time);
+                      return (
+                        <SelectItem key={time} value={time} disabled={!!patientBooking}>
+                          {patientBooking ? `${label} (Booked with ${patientBooking.doctorName})` : label}
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
-                {formData.preferredDate && (
+                {formData.preferredDate && formData.consultationType && !loadingSlots && (
                   <div className="space-y-1">
-                    {isDayAvailable && availableSlots.length > 0 && (
+                    {isDayAvailable && bookableSlots.length > 0 && (
                       <p className="text-xs text-green-600">
-                        {availableSlots.length} slot(s) available
+                        {bookableSlots.length} slot(s) available
                       </p>
                     )}
                     {bookedSlots.length > 0 && isDayAvailable && (
@@ -758,12 +809,12 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
                     )}
                     {patientBookedSlots.length > 0 && (
                       <p className="text-xs text-blue-600">
-                        You have {patientBookedSlots.length} appointment(s) on this date ({dailyLimit - dailyAppointmentCount} remaining)
+                        You have {patientBookedSlots.length} appointment(s) on this date ({Math.max(0, dailyLimit - dailyAppointmentCount)} remaining)
                       </p>
                     )}
-                    {!isDayAvailable && (
+                    {(!isDayAvailable || bookableSlots.length === 0) && (
                       <p className="text-xs text-red-600">
-                        ⚠️ Doctor is not available on this day
+                        ⚠️ {unavailableMessage || 'No more slots are left on this date. Please choose another date.'}
                       </p>
                     )}
                   </div>
@@ -832,11 +883,11 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
             </Button>
             <Button 
               type="submit" 
-              disabled={hasExistingAppointment || limitReached}
+              disabled={hasExistingAppointment || limitReached || submitting}
               className="flex-1 h-11 sm:h-12 rounded-xl font-semibold bg-gradient-to-r from-primary to-primary/90 hover:from-primary/90 hover:to-primary shadow-lg hover:shadow-xl hover:scale-[1.02] transition-all duration-200 text-sm sm:text-base disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
             >
               <Calendar className="h-4 w-4 mr-2" />
-              {hasExistingAppointment ? 'Already Booked' : limitReached ? 'Daily Limit Reached' : 'Confirm Appointment'}
+              {hasExistingAppointment ? 'Already Booked' : limitReached ? 'Daily Limit Reached' : submitting ? 'Booking...' : 'Confirm Appointment'}
             </Button>
           </div>
         </form>

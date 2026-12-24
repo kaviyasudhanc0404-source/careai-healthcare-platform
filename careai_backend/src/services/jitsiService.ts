@@ -5,9 +5,8 @@ import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 
 // Video consultation constants
+// (slot length and the 10-minute gap between video sessions are in bookingService)
 export const VIDEO_CONSULTATION_DURATION = 15; // 15 minutes
-const VIDEO_SLOT_GAP = 10; // 10 minutes gap after each video slot
-const VIDEO_TOTAL_BLOCK = VIDEO_CONSULTATION_DURATION + VIDEO_SLOT_GAP; // 25 minutes total block
 
 // JaaS (Jitsi as a Service by 8x8). The public meet.jit.si no longer allows embedding.
 const JAAS_DOMAIN = '8x8.vc';
@@ -185,116 +184,6 @@ export function createJitsiJoinDetails(
   );
 
   return { roomName: `${env.jaas.appId}/${room}`, jwt: token };
-}
-
-/**
- * Calculate available video slots for a given day
- * Respects 15-minute duration and 10-minute gaps
- */
-export function calculateVideoSlots(
-  startTime: string, // Format: "HH:MM"
-  endTime: string,   // Format: "HH:MM"
-  existingBookings: Array<{ time: string; consultationType: string }>
-): string[] {
-  const slots: string[] = [];
-  
-  const [startHour, startMinute] = startTime.split(':').map(Number);
-  const [endHour, endMinute] = endTime.split(':').map(Number);
-  
-  let currentMinutes = startHour * 60 + startMinute;
-  const endMinutes = endHour * 60 + endMinute;
-  
-  // Video slots should end at least 15 minutes before availability ends
-  const effectiveEnd = endMinutes - VIDEO_CONSULTATION_DURATION;
-  
-  while (currentMinutes <= effectiveEnd) {
-    const hours = Math.floor(currentMinutes / 60);
-    const minutes = currentMinutes % 60;
-    const timeStr = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
-    
-    // Check if this slot conflicts with any existing booking
-    const isConflicting = existingBookings.some(booking => {
-      const [bookingHour, bookingMinute] = booking.time.split(':').map(Number);
-      const bookingStart = bookingHour * 60 + bookingMinute;
-      
-      if (booking.consultationType === 'video') {
-        // Video booking blocks 25 minutes (15 + 10 gap)
-        const bookingEnd = bookingStart + VIDEO_TOTAL_BLOCK;
-        // Check if current slot overlaps with booking block
-        return currentMinutes >= bookingStart && currentMinutes < bookingEnd;
-      } else {
-        // In-person booking - assume 30 minutes default
-        const bookingEnd = bookingStart + 30;
-        // Video slot needs clear 25-minute window
-        const slotEnd = currentMinutes + VIDEO_TOTAL_BLOCK;
-        return !(slotEnd <= bookingStart || currentMinutes >= bookingEnd);
-      }
-    });
-    
-    if (!isConflicting) {
-      slots.push(timeStr);
-    }
-    
-    // Move to next potential slot (15-minute intervals)
-    currentMinutes += 15;
-  }
-  
-  return slots;
-}
-
-/**
- * Calculate available in-person slots for a given day
- * Must not conflict with video slots (15 + 10 gap)
- */
-export function calculateInPersonSlots(
-  startTime: string,
-  endTime: string,
-  existingBookings: Array<{ time: string; consultationType: string }>
-): string[] {
-  const slots: string[] = [];
-  
-  const [startHour, startMinute] = startTime.split(':').map(Number);
-  const [endHour, endMinute] = endTime.split(':').map(Number);
-  
-  let currentMinutes = startHour * 60 + startMinute;
-  const endMinutes = endHour * 60 + endMinute;
-  
-  // In-person slots should end at least 30 minutes before availability ends (assuming 30-min appointments)
-  const effectiveEnd = endMinutes - 30;
-  
-  while (currentMinutes <= effectiveEnd) {
-    const hours = Math.floor(currentMinutes / 60);
-    const minutes = currentMinutes % 60;
-    const timeStr = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
-    
-    // Check if this slot conflicts with any existing booking
-    const isConflicting = existingBookings.some(booking => {
-      const [bookingHour, bookingMinute] = booking.time.split(':').map(Number);
-      const bookingStart = bookingHour * 60 + bookingMinute;
-      
-      if (booking.consultationType === 'video') {
-        // Video booking blocks 25 minutes
-        const videoBlockEnd = bookingStart + VIDEO_TOTAL_BLOCK;
-        // In-person assumes 30 minutes
-        const slotEnd = currentMinutes + 30;
-        return !(slotEnd <= bookingStart || currentMinutes >= videoBlockEnd);
-      } else {
-        // In-person booking - assume 30 minutes
-        const bookingEnd = bookingStart + 30;
-        const slotEnd = currentMinutes + 30;
-        return !(slotEnd <= bookingStart || currentMinutes >= bookingEnd);
-      }
-    });
-    
-    if (!isConflicting) {
-      slots.push(timeStr);
-    }
-    
-    // Move to next potential slot (30-minute intervals for in-person)
-    currentMinutes += 30;
-  }
-  
-  return slots;
 }
 
 /**

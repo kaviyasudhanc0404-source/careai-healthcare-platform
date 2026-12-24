@@ -118,7 +118,7 @@ const PatientRequests: React.FC = () => {
       toast.success('Appointment marked as completed');
       fetchRequests();
     } catch (error) {
-      toast.error('Failed to mark appointment as completed');
+      toast.error(error instanceof Error ? error.message : 'Failed to mark appointment as completed');
     }
   };
 
@@ -205,7 +205,7 @@ const PatientRequests: React.FC = () => {
       toast.success('Appointment confirmed successfully');
       fetchRequests();
     } catch (error) {
-      toast.error('Failed to accept appointment');
+      toast.error(error instanceof Error ? error.message : 'Failed to accept appointment');
     }
   };
 
@@ -221,7 +221,7 @@ const PatientRequests: React.FC = () => {
       setDeclineReason('');
       fetchRequests();
     } catch (error) {
-      toast.error('Failed to decline appointment');
+      toast.error(error instanceof Error ? error.message : 'Failed to decline appointment');
     }
   };
 

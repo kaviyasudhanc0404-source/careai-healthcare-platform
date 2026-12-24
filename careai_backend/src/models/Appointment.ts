@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema } from 'mongoose';
+import { clinicDateTime } from '../lib/clinicTime.js';
 
 export type ConsultationType = 'video' | 'in-person' | 'phone';
 
@@ -24,8 +25,9 @@ export interface IAppointment extends Document {
   declineReason?: string;
   referredTo?: string;
   chatMessages?: IChatMessage[];
-  verificationOTP?: string;
+  verificationOTP?: string; // SHA-256 of the OTP, never the OTP itself
   otpExpiresAt?: Date;
+  otpAttempts?: number;
 }
 
 const AppointmentSchema = new Schema<IAppointment>(
@@ -49,11 +51,17 @@ const AppointmentSchema = new Schema<IAppointment>(
       message: String,
       timestamp: { type: Date, default: Date.now }
     }],
-    verificationOTP: String,
-    otpExpiresAt: Date
+    verificationOTP: { type: String, select: false },
+    otpExpiresAt: Date,
+    otpAttempts: { type: Number, default: 0 }
   },
   { timestamps: true }
 );
+
+// Slot, capacity and daily-limit checks filter on these
+AppointmentSchema.index({ doctor: 1, preferredDate: 1, status: 1 });
+AppointmentSchema.index({ patient: 1, preferredDate: 1, status: 1 });
+AppointmentSchema.index({ status: 1, preferredDate: 1 });
 
 export const Appointment = mongoose.model<IAppointment>('Appointment', AppointmentSchema);
 
@@ -63,10 +71,7 @@ export const DOCTOR_WITH_USER = {
   populate: { path: 'user', select: 'name email avatar' },
 };
 
-/** Appointment 'YYYY-MM-DD' + 'HH:MM' -> start Date (local time) */
+/** Appointment 'YYYY-MM-DD' + 'HH:MM' (clinic time zone) -> the real start instant */
 export function appointmentStart(preferredDate: string, preferredTime: string): Date {
-  const [hours, minutes] = String(preferredTime).split(':').map(Number);
-  const start = new Date(preferredDate);
-  start.setHours(hours, minutes, 0, 0);
-  return start;
+  return clinicDateTime(preferredDate, preferredTime);
 }

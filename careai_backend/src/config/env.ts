@@ -20,6 +20,8 @@ export const env = {
   groqApiKey: process.env.GROQ_API_KEY || '',
   groqModel: process.env.GROQ_MODEL || 'openai/gpt-oss-20b',
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:8080', // used in email links
+  // Time zone of appointment dates/times (servers like Render run in UTC)
+  appTimezone: process.env.APP_TIMEZONE || 'Asia/Kolkata',
   mlServiceUrl: process.env.ML_SERVICE_URL || 'http://localhost:5000',
   // Shared secret sent to the ML service (X-Internal-Key) for RAG + patient document routes
   mlServiceApiKey: process.env.ML_SERVICE_API_KEY || '',

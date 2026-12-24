@@ -98,12 +98,10 @@ const PatientAppointments: React.FC = () => {
       
       const formattedAppointments = response.appointments.map((appt: any) => {
         
-        // Check if appointment time has passed and auto-cancel if still pending/confirmed
-        let appointmentStatus = appt.status;
-        if ((appt.status === 'confirmed' || appt.status === 'pending') && 
-            isAppointmentExpired(appt.preferredDate, appt.preferredTime)) {
-          appointmentStatus = 'cancelled';
-        }
+        // A request the doctor never answered expires at its start time (the server records this too).
+        // Confirmed visits stay upcoming until the doctor completes them.
+        const requestExpired = appt.status === 'pending' && isAppointmentExpired(appt.preferredDate, appt.preferredTime);
+        const appointmentStatus = requestExpired ? 'cancelled' : appt.status;
         
         return {
           id: appt._id,
@@ -124,7 +122,7 @@ const PatientAppointments: React.FC = () => {
                   appointmentStatus,
           approvalStatus: (['pending', 'declined'].includes(appt.status) ? appt.status : 'confirmed') as Appointment['approvalStatus'],
           notes: appt.symptoms || appt.notes || '',
-          declineReason: appt.declineReason || (isAppointmentExpired(appt.preferredDate, appt.preferredTime) && (appt.status === 'confirmed' || appt.status === 'pending') ? 'Appointment time expired' : ''),
+          declineReason: appt.declineReason || (requestExpired ? 'The doctor did not respond before the appointment time' : ''),
           fee: appt.doctor?.fee || 0,
           duration: 30,
           hasRating: appt.hasRating || false,
@@ -150,7 +148,7 @@ const PatientAppointments: React.FC = () => {
       toast.success('Appointment cancelled successfully');
       fetchAppointments();
     } catch (error) {
-      toast.error('Failed to cancel appointment');
+      toast.error(error instanceof Error ? error.message : 'Failed to cancel appointment');
     }
   };
 
