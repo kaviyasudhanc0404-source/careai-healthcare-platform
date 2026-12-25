@@ -13,26 +13,17 @@ Model File: careai_ml/models/skin_disease_model.onnx
 How it works:
 • Takes 224x224 RGB images as input
 • Processes through deep CNN layers for feature extraction
-• Outputs confidence scores for 10 skin conditions
+• First checks that the photo shows skin at all; other photos are rejected without a prediction
+• Outputs confidence scores for 23 skin conditions
 • Provides top-3 alternative diagnoses
-• Achieves 92% accuracy on validation data
+• Accuracy on the DermNet test set: top-1 60%, top-3 79%
 
-Skin conditions detected:
-1. Acne and Rosacea
-2. Actinic Keratosis
-3. Atopic Dermatitis
-4. Bullous Disease
-5. Cellulitis
-6. Eczema
-7. Melanoma
-8. Psoriasis
-9. Seborrheic Keratoses
-10. Vasculitis
+Skin conditions detected: the 23 DermNet classes in careai_ml/models/skin_classes.json
 
 Image preprocessing steps:
 1. Convert image to RGB color format
 2. Resize to 224x224 pixels
-3. Normalize pixel values to 0-1 range
+3. Normalize pixel values (built into the model)
 4. Format for batch processing
 
 NATURAL LANGUAGE PROCESSING FOR HEALTH ASSISTANT WITH RAG
@@ -75,7 +66,7 @@ Frontend: React 18 with TypeScript and Vite
 TRAINING DATASET
 
 Dataset Type: Dermatological Image Collection
-Total Categories: 10 skin conditions
+Total Categories: 23 skin conditions (DermNet)
 Image Format: RGB images, resized to 224x224 pixels
 Training Split: 80% training, 20% validation
 Data Quality: Clinically verified images with expert annotations
@@ -357,13 +348,13 @@ Step 2: Send to ML Service (POST /api/predict)
          | Preprocess image:
          | - Convert to RGB
          | - Resize to 224x224
-         | - Normalize pixels (0-1)
          | - Add batch dimension
          |
          v
 Step 3: CNN Model Inference
          |
          | Forward pass through layers
+         | Reject the photo if it does not show skin
          | Generate softmax probabilities
          | Rank top-3 predictions
          |

@@ -47,6 +47,13 @@ export const env = {
     endpoint: process.env.B2_ENDPOINT || '',
     region: process.env.B2_REGION || '',
   },
+  // Cloudinary - profile photos for every role
+  cloudinary: {
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
+    apiKey: process.env.CLOUDINARY_API_KEY || '',
+    apiSecret: process.env.CLOUDINARY_API_SECRET || '',
+    folder: process.env.CLOUDINARY_FOLDER || 'careai',
+  },
 };
 
 // Never run a deployed server with the fallback JWT secret (anyone could forge logins)

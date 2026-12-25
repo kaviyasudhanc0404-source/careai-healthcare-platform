@@ -4,6 +4,20 @@ Keys must match the names in models/skin_classes.json (written by the training n
 severity: low = usually harmless, medium = see a doctor soon, high = see a doctor promptly.
 """
 
+SEVERITIES = ['low', 'medium', 'high']  # least to most urgent
+
+# Shown instead of a condition when the model is not confident enough to name one
+INCONCLUSIVE = {
+    'condition': 'No clear match',
+    'description': 'The AI could not match this photo to one condition. The possibilities below are only hints, '
+                   'not a diagnosis.',
+    'recommendations': [
+        'Take another photo: close up, in focus and in daylight',
+        'Show the affected area and a little of the healthy skin around it',
+        'See a doctor if it is painful, spreading, bleeding, changing or not healing',
+    ],
+}
+
 CONDITIONS = {
     'Acne and Rosacea': {
         'severity': 'low',

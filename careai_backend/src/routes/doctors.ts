@@ -88,11 +88,11 @@ router.put('/profile', requireAuth, async (req, res) => {
       certifications,
       availability,
       consultationTypes,
-      maxPatientsPerDay,
-      avatar
+      maxPatientsPerDay
     } = req.body;
 
-    // Update User name, email, username and avatar if provided
+    // Update User name, email and username if provided
+    // (the profile photo is changed only through /api/profile-photo)
     const userUpdate: any = {};
     if (name) userUpdate.name = name;
     if (email !== undefined && email !== '') {
@@ -111,8 +111,6 @@ router.put('/profile', requireAuth, async (req, res) => {
       }
       userUpdate.username = username;
     }
-    if (avatar !== undefined) userUpdate.avatar = avatar;
-    
     if (Object.keys(userUpdate).length > 0) {
       await User.findByIdAndUpdate(req.auth!.userId, userUpdate);
     }

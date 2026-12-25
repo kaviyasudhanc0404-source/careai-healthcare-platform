@@ -31,7 +31,7 @@ interface SkinDiseasePredictionModalProps {
 const SkinDiseasePredictionModal: React.FC<SkinDiseasePredictionModalProps> = ({ isOpen, onClose }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { preview, result, isAnalyzing, progress, selectImage, analyze, reset } = useSkinPrediction();
+  const { preview, result, error, isAnalyzing, progress, selectImage, analyze, reset } = useSkinPrediction();
 
   const handleClose = () => {
     reset();
@@ -172,6 +172,8 @@ const SkinDiseasePredictionModal: React.FC<SkinDiseasePredictionModalProps> = ({
                             </Button>
                           </div>
                           
+                          <LowConfidenceNote note={error} />
+
                           {!isAnalyzing && (
                             <Button
                               variant="medical"
@@ -240,13 +242,15 @@ const SkinDiseasePredictionModal: React.FC<SkinDiseasePredictionModalProps> = ({
                                 {React.createElement(getUrgencyIcon(result.severity), { 
                                   className: `h-5 w-5 ${getUrgencyColor(result.severity)}` 
                                 })}
-                                <span className="text-sm font-medium">
-                                  {(result.confidence * 100).toFixed(1)}% confidence
-                                </span>
+                                {!result.low_confidence && (
+                                  <span className="text-sm font-medium">
+                                    {(result.confidence * 100).toFixed(1)}% confidence
+                                  </span>
+                                )}
                               </div>
                             </div>
                             
-                            <Progress value={result.confidence * 100} className="h-2" />
+                            {!result.low_confidence && <Progress value={result.confidence * 100} className="h-2" />}
                             
                             <p className="text-muted-foreground">
                               {result.description}
@@ -259,7 +263,7 @@ const SkinDiseasePredictionModal: React.FC<SkinDiseasePredictionModalProps> = ({
                             <div className="space-y-3">
                               <h4 className="font-semibold flex items-center gap-2">
                                 <Eye className="h-4 w-4" />
-                                Alternative Possibilities
+                                {result.low_confidence ? 'Possible Matches' : 'Alternative Possibilities'}
                               </h4>
                               <div className="space-y-2">
                                 {result.alternative_diagnoses.map((alt, idx) => (

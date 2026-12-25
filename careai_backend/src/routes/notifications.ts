@@ -5,6 +5,7 @@ import { User } from '../models/User.js';
 import { Doctor } from '../models/Doctor.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import { sendBulkNotificationEmails } from '../services/emailService.js';
+import { markRead, removeForUser, visibleTo } from '../services/notificationService.js';
 
 const router = Router();
 
@@ -98,99 +99,114 @@ router.post('/send', requireAdmin, async (req: Request, res: Response): Promise<
   }
 });
 
-// Get notifications for current user
+// ---------- The logged-in user's own notifications ----------
+
+/** The logged-in user (role + join date decide what they can see), or a 404 sent */
+async function loadViewer(req: Request, res: Response) {
+  const user = await User.findById(req.auth!.userId).select('role createdAt');
+  if (!user) res.status(404).json({ error: 'User not found' });
+  return user;
+}
+
+/** 404 for an id that is not a valid ObjectId */
+function validId(req: Request, res: Response): string | null {
+  if (mongoose.isValidObjectId(req.params.id)) return req.params.id;
+  res.status(404).json({ error: 'Notification not found' });
+  return null;
+}
+
+// List (newest first) with the user's read state
 router.get('/user', requireAuth, async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = req.auth!.userId;
-    
-    const user = await User.findById(userId);
-    
-    if (!user) {
-      res.status(404).json({ error: 'User not found' });
-      return;
-    }
-
-    console.log('Fetching notifications for user:', userId, 'role:', user.role);
-
-    // Determine user type
-    let userType: 'all' | 'doctors' | 'patients' = 'all';
-    if (user.role === 'doctor') {
-      userType = 'doctors';
-    } else if (user.role === 'patient') {
-      userType = 'patients';
-    }
-
-    console.log('User type for notification filtering:', userType);
-
-    // Get notifications for this user type or all
-    // Only show notifications sent AFTER the user was created
-    // Exclude notifications that the user has deleted
-    const notifications = await Notification.find({
-      $and: [
-        {
-          $or: [
-            { targetAudience: 'all' },
-            { targetAudience: userType },
-            { targetAudience: 'individual', specificUsers: userId }
-          ]
-        },
-        {
-          sentDate: { $gte: (user as any).createdAt }
-        },
-        {
-          deletedBy: { $ne: userId }
-        }
-      ]
-    })
-    .sort({ sentDate: -1 })
-    .limit(50);
-
-    console.log('Found notifications:', notifications.length);
-    if (notifications.length > 0) {
-      console.log('First notification:', {
-        title: notifications[0].title,
-        targetAudience: notifications[0].targetAudience,
-        specificUsers: notifications[0].specificUsers
-      });
-    }
-
-    // Mark which ones are read by this user
-    const notificationsWithReadStatus = notifications.map(notif => ({
-      ...notif.toObject(),
-      isRead: notif.readBy.some(id => id.toString() === userId.toString())
-    }));
-
-    res.json({ notifications: notificationsWithReadStatus });
+    const user = await loadViewer(req, res);
+    if (!user) return;
+    const notifications = await Notification.find(visibleTo(user))
+      .select('-deletedBy -specificUsers -emailStatus')
+      .sort({ sentDate: -1 })
+      .limit(50)
+      .lean();
+    const userId = String(user._id);
+    res.json({
+      notifications: notifications.map(({ readBy, ...notification }) => ({
+        ...notification,
+        isRead: readBy.some((id) => String(id) === userId),
+      })),
+    });
   } catch (error) {
     console.error('Error fetching notifications:', error);
     res.status(500).json({ error: 'Failed to fetch notifications' });
   }
 });
 
-// Mark notification as read
-router.put('/:id/read', requireAuth, async (req: Request, res: Response): Promise<void> => {
+router.get('/unread-count', requireAuth, async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = req.auth!.userId;
-    const { id } = req.params;
+    const user = await loadViewer(req, res);
+    if (!user) return;
+    const unreadCount = await Notification.countDocuments({ ...visibleTo(user), readBy: { $ne: user._id } });
+    res.json({ unreadCount });
+  } catch (error) {
+    console.error('Error counting unread notifications:', error);
+    res.status(500).json({ error: 'Failed to count unread notifications' });
+  }
+});
 
-    const notification = await Notification.findById(id);
-    if (!notification) {
-      res.status(404).json({ error: 'Notification not found' });
-      return;
-    }
+router.put('/user/read-all', requireAuth, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = await loadViewer(req, res);
+    if (!user) return;
+    const updated = await markRead(user);
+    res.json({ message: 'All notifications marked as read', updated });
+  } catch (error) {
+    console.error('Error marking all notifications as read:', error);
+    res.status(500).json({ error: 'Failed to mark notifications as read' });
+  }
+});
 
-    // Add user to readBy array if not already there
-    if (!notification.readBy.some(id => id.toString() === userId.toString())) {
-      notification.readBy.push(userId as any);
-      await notification.save();
-    }
-
+router.put('/user/:id/read', requireAuth, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const id = validId(req, res);
+    const user = id && (await loadViewer(req, res));
+    if (!id || !user) return;
+    await markRead(user, id);
     res.json({ message: 'Notification marked as read' });
   } catch (error) {
     console.error('Error marking notification as read:', error);
     res.status(500).json({ error: 'Failed to mark notification as read' });
   }
 });
+
+// Delete one notification for good (see removeForUser for admin broadcasts)
+router.delete('/user/:id', requireAuth, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const id = validId(req, res);
+    const user = id && (await loadViewer(req, res));
+    if (!id || !user) return;
+    const removed = await removeForUser(user, id);
+    if (removed === 0) {
+      res.status(404).json({ error: 'Notification not found' });
+      return;
+    }
+    res.json({ message: 'Notification deleted' });
+  } catch (error) {
+    console.error('Error deleting notification:', error);
+    res.status(500).json({ error: 'Failed to delete notification' });
+  }
+});
+
+// Delete all of the user's notifications for good
+router.delete('/user', requireAuth, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = await loadViewer(req, res);
+    if (!user) return;
+    const removed = await removeForUser(user);
+    res.json({ message: 'All notifications deleted', removed });
+  } catch (error) {
+    console.error('Error clearing all notifications:', error);
+    res.status(500).json({ error: 'Failed to clear all notifications' });
+  }
+});
+
+// ---------- Admin ----------
 
 // Admin: Get all sent notifications
 router.get('/all', requireAdmin, async (req: Request, res: Response): Promise<void> => {
@@ -203,175 +219,6 @@ router.get('/all', requireAdmin, async (req: Request, res: Response): Promise<vo
   } catch (error) {
     console.error('Error fetching notifications:', error);
     res.status(500).json({ error: 'Failed to fetch notifications' });
-  }
-});
-
-// Admin: Delete notification
-router.delete('/:id', requireAdmin, async (req: Request, res: Response): Promise<void> => {
-  try {
-    const notification = await Notification.findByIdAndDelete(req.params.id);
-    if (!notification) {
-      res.status(404).json({ error: 'Notification not found' });
-      return;
-    }
-
-    res.json({ message: 'Notification deleted successfully' });
-  } catch (error) {
-    console.error('Error deleting notification:', error);
-    res.status(500).json({ error: 'Failed to delete notification' });
-  }
-});
-
-// User: Delete individual notification
-router.delete('/user/:id', requireAuth, async (req: Request, res: Response): Promise<void> => {
-  try {
-    const userId = req.auth!.userId;
-    const { id } = req.params;
-    
-    const notification = await Notification.findById(id);
-    if (!notification) {
-      res.status(404).json({ error: 'Notification not found' });
-      return;
-    }
-    
-    // Check if user has access to this notification
-    const user = await User.findById(userId);
-    if (!user) {
-      res.status(404).json({ error: 'User not found' });
-      return;
-    }
-    
-    let userType: 'all' | 'doctors' | 'patients' = 'all';
-    if (user.role === 'doctor') {
-      userType = 'doctors';
-    } else if (user.role === 'patient') {
-      userType = 'patients';
-    }
-    
-    const hasAccess = 
-      notification.targetAudience === 'all' ||
-      notification.targetAudience === userType ||
-      (notification.targetAudience === 'individual' && 
-       notification.specificUsers?.some(id => id.toString() === userId.toString()));
-    
-    if (!hasAccess) {
-      res.status(403).json({ error: 'Access denied' });
-      return;
-    }
-    
-    // Add user to deletedBy array to permanently hide this notification for them
-    if (!notification.deletedBy) {
-      notification.deletedBy = [];
-    }
-    if (!notification.deletedBy.some(id => id.toString() === userId.toString())) {
-      notification.deletedBy.push(new mongoose.Types.ObjectId(userId));
-      await notification.save();
-    }
-    
-    res.json({ message: 'Notification cleared successfully' });
-  } catch (error) {
-    console.error('Error deleting notification:', error);
-    res.status(500).json({ error: 'Failed to delete notification' });
-  }
-});
-
-// User: Clear all notifications
-router.delete('/user-clear-all', requireAuth, async (req: Request, res: Response): Promise<void> => {
-  try {
-    const userId = req.auth!.userId;
-    
-    const user = await User.findById(userId);
-    if (!user) {
-      res.status(404).json({ error: 'User not found' });
-      return;
-    }
-    
-    let userType: 'all' | 'doctors' | 'patients' = 'all';
-    if (user.role === 'doctor') {
-      userType = 'doctors';
-    } else if (user.role === 'patient') {
-      userType = 'patients';
-    }
-    
-    // Add user to deletedBy array for all their notifications
-    await Notification.updateMany(
-      {
-        $and: [
-          {
-            $or: [
-              { targetAudience: 'all' },
-              { targetAudience: userType },
-              { targetAudience: 'individual', specificUsers: userId }
-            ]
-          },
-          {
-            sentDate: { $gte: (user as any).createdAt }
-          },
-          {
-            deletedBy: { $ne: userId }
-          }
-        ]
-      },
-      {
-        $addToSet: { deletedBy: userId }
-      }
-    );
-    
-    res.json({ message: 'All notifications cleared successfully' });
-  } catch (error) {
-    console.error('Error clearing all notifications:', error);
-    res.status(500).json({ error: 'Failed to clear all notifications' });
-  }
-});
-
-// Get unread notification count for current user
-router.get('/unread-count', requireAuth, async (req: Request, res: Response): Promise<void> => {
-  try {
-    const userId = req.auth!.userId;
-    
-    const user = await User.findById(userId);
-    
-    if (!user) {
-      res.status(404).json({ error: 'User not found' });
-      return;
-    }
-
-    // Determine user type
-    let userType: 'all' | 'doctors' | 'patients' = 'all';
-    if (user.role === 'doctor') {
-      userType = 'doctors';
-    } else if (user.role === 'patient') {
-      userType = 'patients';
-    }
-
-    // Count unread notifications
-    // Only count notifications sent AFTER the user was created
-    // Exclude deleted notifications
-    const unreadCount = await Notification.countDocuments({
-      $and: [
-        {
-          $or: [
-            { targetAudience: 'all' },
-            { targetAudience: userType },
-            { targetAudience: 'individual', specificUsers: userId }
-          ]
-        },
-        {
-          sentDate: { $gte: (user as any).createdAt }
-        },
-        {
-          readBy: { $ne: userId }
-        },
-        {
-          deletedBy: { $ne: userId }
-        }
-      ]
-    });
-
-    res.json({ unreadCount });
-  } catch (error) {
-    console.error('Error counting unread notifications:', error);
-    res.status(500).json({ error: 'Failed to count unread notifications' });
   }
 });
 
@@ -411,6 +258,25 @@ router.get('/users/doctors', requireAdmin, async (req: Request, res: Response): 
   }
 });
 
+// Admin: Delete notification
+// Registered last: '/:id' would otherwise swallow paths like '/user'
+router.delete('/:id', requireAdmin, async (req: Request, res: Response): Promise<void> => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      res.status(404).json({ error: 'Notification not found' });
+      return;
+    }
+    const notification = await Notification.findByIdAndDelete(req.params.id);
+    if (!notification) {
+      res.status(404).json({ error: 'Notification not found' });
+      return;
+    }
+
+    res.json({ message: 'Notification deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting notification:', error);
+    res.status(500).json({ error: 'Failed to delete notification' });
+  }
+});
+
 export default router;
-
-

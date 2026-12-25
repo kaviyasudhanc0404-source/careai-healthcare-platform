@@ -6,9 +6,11 @@ import cookieParser from 'cookie-parser';
 import { env } from './config/env.js';
 import { connectToDatabase } from './lib/db.js';
 import { checkB2Connection } from './lib/b2Storage.js';
+import { checkCloudinaryConnection } from './lib/cloudinary.js';
 import { isEmailConfigured } from './lib/brevoMail.js';
 import { isJaasConfigured } from './services/jitsiService.js';
 import { initializeScheduler } from './services/scheduler.js';
+import { purgeClearedNotifications } from './services/notificationService.js';
 import authRouter from './routes/auth.js';
 import doctorsRouter from './routes/doctors.js';
 import appointmentsRouter from './routes/appointments.js';
@@ -24,6 +26,7 @@ import doctorRagRouter from './routes/doctorRag.js';
 import videoConsultationRouter from './routes/videoConsultation.js';
 import medicalDocumentsRouter from './routes/medicalDocuments.js';
 import siteRouter from './routes/site.js';
+import profilePhotoRouter from './routes/profilePhoto.js';
 import { startVideoConsultationReminderJob } from './jobs/videoConsultationReminders.js';
 
 
@@ -70,6 +73,7 @@ app.use('/api/doctor-rag', doctorRagRouter);
 app.use('/api/video-consultation', videoConsultationRouter);
 app.use('/api/medical-documents', medicalDocumentsRouter);
 app.use('/api/site', siteRouter);
+app.use('/api/profile-photo', profilePhotoRouter);
 
 
 const start = async () => {
@@ -100,12 +104,18 @@ const start = async () => {
     
     // Initialize scheduled jobs after database connection
     initializeScheduler();
+
+    // Notifications users cleared before deletes became permanent
+    purgeClearedNotifications();
     
     // Start video consultation reminder job
     startVideoConsultationReminderJob();
 
     // Check Backblaze B2 (medical report file storage)
     checkB2Connection();
+
+    // Check Cloudinary (profile photos)
+    checkCloudinaryConnection();
 
     // Check JaaS (video consultations)
     console.log(isJaasConfigured()

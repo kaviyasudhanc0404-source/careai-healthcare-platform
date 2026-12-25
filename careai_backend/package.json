@@ -13,12 +13,15 @@
     "cleanup:doctors": "tsx src/scripts/runDoctorCleanup.ts",
     "cleanup:warnings": "tsx src/scripts/runDoctorCleanup.ts --warnings-only",
     "check:incomplete": "tsx src/scripts/checkIncompleteDoctors.ts",
-    "test:b2": "tsx src/scripts/testB2.ts"
+    "test:b2": "tsx src/scripts/testB2.ts",
+    "test:cloudinary": "tsx src/scripts/testCloudinary.ts",
+    "migrate:avatars": "tsx src/scripts/migrateAvatarsToCloudinary.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",
     "@aws-sdk/s3-request-presigner": "^3.1189.0",
     "bcryptjs": "^2.4.3",
+    "cloudinary": "^2.12.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",

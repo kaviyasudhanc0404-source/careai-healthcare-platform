@@ -229,24 +229,20 @@ router.get('/me', requireAuth, async (req, res) => {
 // Update user profile
 router.put('/profile', requireAuth, async (req, res) => {
   try {
-    const { name, username, phone, dateOfBirth, address, bloodType, allergies, emergencyContact, avatar, email, gender } = req.body;
-    
-    const updateData: any = { 
-      name, 
-      phone, 
-      dateOfBirth, 
+    // The profile photo is changed only through /api/profile-photo (stored in Cloudinary)
+    const { name, username, phone, dateOfBirth, address, bloodType, allergies, emergencyContact, email, gender } = req.body;
+
+    const updateData: any = {
+      name,
+      phone,
+      dateOfBirth,
       address,
       bloodType,
       allergies,
       emergencyContact,
       gender
     };
-    
-    // Only update avatar if it's provided (even if empty string to allow removal)
-    if (avatar !== undefined) {
-      updateData.avatar = avatar;
-    }
-    
+
     // Allow email update
     if (email !== undefined) {
       // Check if email is already in use by another user

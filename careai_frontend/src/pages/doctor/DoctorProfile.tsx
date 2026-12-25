@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { DoctorApprovalStatus } from '@/components/DoctorApprovalStatus';
 import { useAuth } from '@/contexts/AuthContext';
 import { motion } from 'framer-motion';
-import Cropper from 'react-easy-crop';
+import { useProfilePhoto } from '@/hooks/useProfilePhoto';
 import {
   User,
   MapPin,
@@ -41,13 +41,7 @@ const DoctorProfile: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
-  const [showImageDialog, setShowImageDialog] = useState(false);
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [crop, setCrop] = useState({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
-  const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
+  const profilePhoto = useProfilePhoto();
   
   // Password reset state
   const [showPasswordDialog, setShowPasswordDialog] = useState(false);
@@ -79,7 +73,6 @@ const DoctorProfile: React.FC = () => {
     isBlocked: false,
     profileCompleted: false,
     canWork: false,
-    avatar: user?.avatar || '',
     createdAt: undefined as string | undefined
   });
 
@@ -137,14 +130,8 @@ const DoctorProfile: React.FC = () => {
         isBlocked: doctorData.isBlocked ?? prev.isBlocked,
         profileCompleted: doctorData.profileCompleted ?? prev.profileCompleted,
         canWork: doctorData.isApproved ?? prev.canWork,
-        avatar: doctorData.avatar || prev.avatar,
         createdAt: doctorData.createdAt || prev.createdAt
       }));
-
-      // Update avatar preview
-      if (doctorData.avatar) {
-        setAvatarPreview(doctorData.avatar);
-      }
       
     } catch (error: any) {
       console.error('Error fetching doctor profile:', error);
@@ -222,110 +209,6 @@ const DoctorProfile: React.FC = () => {
     }
   };
 
-  const handlePhotoClick = () => {
-    fileInputRef.current?.click();
-  };
-
-  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      // Validate file type
-      if (!file.type.startsWith('image/')) {
-        toast.error('Please select an image file');
-        return;
-      }
-      
-      // Validate file size (max 5MB)
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error('Image size should be less than 5MB');
-        return;
-      }
-
-      // Create preview and open crop dialog
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setSelectedImage(reader.result as string);
-        setShowImageDialog(true);
-        setCrop({ x: 0, y: 0 });
-        setZoom(1);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handleAvatarClick = () => {
-    if (avatarPreview || profile.avatar || user?.avatar) {
-      setSelectedImage(avatarPreview || profile.avatar || user?.avatar || '');
-      setShowImageDialog(true);
-      setCrop({ x: 0, y: 0 });
-      setZoom(1);
-    }
-  };
-
-  const onCropComplete = (croppedArea: any, croppedAreaPixels: any) => {
-    setCroppedAreaPixels(croppedAreaPixels);
-  };
-
-  const createImage = (url: string): Promise<HTMLImageElement> =>
-    new Promise((resolve, reject) => {
-      const image = new Image();
-      image.addEventListener('load', () => resolve(image));
-      image.addEventListener('error', (error) => reject(error));
-      image.src = url;
-    });
-
-  const getCroppedImg = async (imageSrc: string, pixelCrop: any): Promise<string> => {
-    const image = await createImage(imageSrc);
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-
-    if (!ctx) {
-      throw new Error('No 2d context');
-    }
-
-    // Set canvas size to desired output size
-    canvas.width = 300;
-    canvas.height = 300;
-
-    ctx.drawImage(
-      image,
-      pixelCrop.x,
-      pixelCrop.y,
-      pixelCrop.width,
-      pixelCrop.height,
-      0,
-      0,
-      300,
-      300
-    );
-
-    return canvas.toDataURL('image/jpeg', 0.9);
-  };
-
-  const handleSaveCroppedImage = async () => {
-    if (!selectedImage || !croppedAreaPixels) {
-      toast.error('Please adjust the crop area');
-      return;
-    }
-
-    try {
-      const croppedImage = await getCroppedImg(selectedImage, croppedAreaPixels);
-      setAvatarPreview(croppedImage);
-      setProfile(prev => ({ ...prev, avatar: croppedImage }));
-      setShowImageDialog(false);
-      toast.success('Photo updated. Click "Save Profile" to save changes.');
-    } catch (e) {
-      console.error(e);
-      toast.error('Failed to crop image');
-    }
-  };
-
-  const handleRemovePhoto = () => {
-    setAvatarPreview(null);
-    setProfile(prev => ({ ...prev, avatar: '' }));
-    toast.success('Photo removed. Click "Save Profile" to save changes.');
-  };
-
   const handleProfileUpdate = async () => {
     setIsLoading(true);
     try {
@@ -347,22 +230,20 @@ const DoctorProfile: React.FC = () => {
           bio: profile.bio,
           languages: profile.languages,
           education: profile.education,
-          certifications: profile.certifications,
-          avatar: profile.avatar
+          certifications: profile.certifications
         })
       });
       
       toast.success('Profile updated successfully!');
       
-      // Update AuthContext with new profile data including avatar and email
+      // Update AuthContext with the new profile data
       updateUser({
         email: profile.email,
         username: profile.username,
         phone: profile.phone,
         specialization: profile.specialization,
         experience: profile.experience,
-        fee: profile.consultationFee,
-        avatar: profile.avatar
+        fee: profile.consultationFee
       });
       
       setIsEditing(false);
@@ -434,9 +315,9 @@ const DoctorProfile: React.FC = () => {
                       <Avatar 
                         className="h-20 w-20 md:h-24 md:w-24 cursor-pointer shadow-md" 
                         style={{ '--tw-ring-width': '4px', '--tw-ring-color': '#E5F9FC' } as any}
-                        onClick={handleAvatarClick}
+                        onClick={profilePhoto.view}
                       >
-                        <AvatarImage src={avatarPreview || profile.avatar || user?.avatar} />
+                        <AvatarImage src={profilePhoto.url} />
                         <AvatarFallback className="text-white text-2xl" style={{ backgroundColor: '#30C4D8' }}>
                           {profile.name?.charAt(0) || user?.name?.charAt(0) || 'D'}
                         </AvatarFallback>
@@ -514,21 +395,13 @@ const DoctorProfile: React.FC = () => {
                     </div>
                   </CardHeader>
                   <CardContent className="p-5 space-y-5">
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={handlePhotoChange}
-                      className="hidden"
-                    />
-
                     {/* Photo Upload Section */}
                     <div className="flex items-center gap-4 p-4 bg-slate-50 rounded-xl">
                       <Avatar 
                         className="h-16 w-16 cursor-pointer hover:opacity-80 transition-opacity ring-2 ring-slate-200" 
-                        onClick={handleAvatarClick}
+                        onClick={profilePhoto.view}
                       >
-                        <AvatarImage src={avatarPreview || profile.avatar || user?.avatar} />
+                        <AvatarImage src={profilePhoto.url} />
                         <AvatarFallback style={{ backgroundColor: '#30C4D8' }} className="text-white">
                           {user?.name?.charAt(0) || 'D'}
                         </AvatarFallback>
@@ -541,20 +414,20 @@ const DoctorProfile: React.FC = () => {
                             type="button"
                             variant="outline" 
                             size="sm" 
-                            onClick={handlePhotoClick}
-                            disabled={!isEditing}
+                            onClick={profilePhoto.choose}
+                            disabled={profilePhoto.busy}
                             className="h-8"
                           >
                             <Camera className="h-3 w-3 mr-1.5" />
                             Change Photo
                           </Button>
-                          {(avatarPreview || profile.avatar) && (
+                          {profilePhoto.url && (
                             <Button 
                               type="button"
                               variant="outline" 
                               size="sm" 
-                              onClick={handleRemovePhoto}
-                              disabled={!isEditing}
+                              onClick={profilePhoto.remove}
+                              disabled={profilePhoto.busy}
                               className="h-8 text-red-600 hover:text-red-700"
                             >
                               Remove
@@ -1180,73 +1053,7 @@ const DoctorProfile: React.FC = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Image Preview and Crop Dialog */}
-      <Dialog open={showImageDialog} onOpenChange={setShowImageDialog}>
-        <DialogContent className="max-w-[95vw] sm:max-w-lg p-0 rounded-2xl overflow-hidden">
-          <DialogHeader className="px-6 pt-6 pb-4 border-b border-slate-100">
-            <DialogTitle className="text-lg font-semibold">Crop Profile Photo</DialogTitle>
-          </DialogHeader>
-          
-          <div className="px-6 pb-6">
-            {/* Cropper Container */}
-            <div className="relative w-full h-[50vh] sm:h-[400px] bg-slate-100 rounded-xl overflow-hidden mb-4">
-              {selectedImage && (
-                <Cropper
-                  image={selectedImage}
-                  crop={crop}
-                  zoom={zoom}
-                  aspect={1}
-                  onCropChange={setCrop}
-                  onZoomChange={setZoom}
-                  onCropComplete={onCropComplete}
-                  cropShape="round"
-                  showGrid={false}
-                />
-              )}
-            </div>
-
-            {/* Zoom Control */}
-            <div className="space-y-2 mb-4 p-4 bg-slate-50 rounded-xl">
-              <div className="flex items-center justify-between">
-                <Label className="text-sm font-medium text-slate-900">Zoom Level</Label>
-                <span className="text-xs text-slate-600">{zoom.toFixed(1)}x</span>
-              </div>
-              <input
-                type="range"
-                min={1}
-                max={3}
-                step={0.1}
-                value={zoom}
-                onChange={(e) => setZoom(parseFloat(e.target.value))}
-                className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer"
-                style={{ accentColor: '#30C4D8' }}
-              />
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowImageDialog(false)}
-                className="flex-1"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                onClick={handleSaveCroppedImage}
-                className="flex-1 text-white"
-                style={{ backgroundColor: '#30C4D8' }}
-                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#1FA8BD'}
-                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#30C4D8'}
-              >
-                Apply
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {profilePhoto.dialog}
     </div>
   );
 };

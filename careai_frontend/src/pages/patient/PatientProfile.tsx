@@ -12,7 +12,7 @@ import { apiFetch } from '@/lib/api';
 import { toast } from 'sonner';
 import PatientSidebar from '@/components/patient/PatientSidebar';
 import NotificationDropdown from '@/components/NotificationDropdown';
-import Cropper from 'react-easy-crop';
+import { useProfilePhoto } from '@/hooks/useProfilePhoto';
 import { useNavigate } from 'react-router-dom';
 import {
   User,
@@ -44,16 +44,10 @@ const PatientProfile: React.FC = () => {
   const navigate = useNavigate();
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
-  const [showImageDialog, setShowImageDialog] = useState(false);
+  const profilePhoto = useProfilePhoto();
   const [symptomChecksCount, setSymptomChecksCount] = useState(0);
   const [consultationsCount, setConsultationsCount] = useState(0);
   const [healthScore, setHealthScore] = useState(0);
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [crop, setCrop] = useState({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
-  const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
   
   // Password reset state
   const [showPasswordDialog, setShowPasswordDialog] = useState(false);
@@ -73,8 +67,7 @@ const PatientProfile: React.FC = () => {
     bloodType: user?.bloodType || '',
     allergies: user?.allergies || '',
     emergencyContact: user?.emergencyContact || '',
-    gender: user?.gender || '',
-    avatar: user?.avatar || ''
+    gender: user?.gender || ''
   });
 
   useEffect(() => {
@@ -133,118 +126,12 @@ const PatientProfile: React.FC = () => {
         bloodType: prev.bloodType || user.bloodType || '',
         allergies: prev.allergies || user.allergies || '',
         emergencyContact: prev.emergencyContact || user.emergencyContact || '',
-        gender: prev.gender || user.gender || '',
-        avatar: prev.avatar || user.avatar || ''
+        gender: prev.gender || user.gender || ''
       }));
-      setAvatarPreview(user.avatar || null);
       // Refresh statistics when user data changes
       fetchHealthStatistics();
     }
   }, [user]);
-
-  // Image cropping functions
-  const createImage = (url: string): Promise<HTMLImageElement> =>
-    new Promise((resolve, reject) => {
-      const image = new Image();
-      image.addEventListener('load', () => resolve(image));
-      image.addEventListener('error', (error) => reject(error));
-      image.setAttribute('crossOrigin', 'anonymous');
-      image.src = url;
-    });
-
-  const getCroppedImg = async (
-    imageSrc: string,
-    pixelCrop: any
-  ): Promise<string> => {
-    const image = await createImage(imageSrc);
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-
-    if (!ctx) {
-      throw new Error('Failed to get canvas context');
-    }
-
-    // Set canvas size to the crop area
-    canvas.width = 300;
-    canvas.height = 300;
-
-    // Draw the cropped image
-    ctx.drawImage(
-      image,
-      pixelCrop.x,
-      pixelCrop.y,
-      pixelCrop.width,
-      pixelCrop.height,
-      0,
-      0,
-      300,
-      300
-    );
-
-    return canvas.toDataURL('image/jpeg', 0.95);
-  };
-
-  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      // Validate file type
-      if (!file.type.startsWith('image/')) {
-        toast.error('Please select an image file');
-        return;
-      }
-
-      // Validate file size (max 5MB)
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error('Image size should be less than 5MB');
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setSelectedImage(reader.result as string);
-        setShowImageDialog(true);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handleAvatarClick = () => {
-    if (avatarPreview) {
-      setSelectedImage(avatarPreview);
-      setShowImageDialog(true);
-    }
-  };
-
-  const onCropComplete = React.useCallback((_: any, croppedAreaPixels: any) => {
-    setCroppedAreaPixels(croppedAreaPixels);
-  }, []);
-
-  const handleSaveCroppedImage = async () => {
-    try {
-      if (selectedImage && croppedAreaPixels) {
-        const croppedImage = await getCroppedImg(selectedImage, croppedAreaPixels);
-        setAvatarPreview(croppedImage);
-        setFormData(prev => ({ ...prev, avatar: croppedImage }));
-        setShowImageDialog(false);
-        setSelectedImage(null);
-        toast.success('Profile photo updated');
-      }
-    } catch (error) {
-      console.error('Error cropping image:', error);
-      toast.error('Failed to crop image');
-    }
-  };
-
-  const handleRemovePhoto = () => {
-    setAvatarPreview(null);
-    setFormData(prev => ({ ...prev, avatar: '' }));
-    setShowImageDialog(false);
-    setSelectedImage(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-    toast.success('Profile photo removed');
-  };
 
   const fetchProfile = async () => {
     try {
@@ -267,12 +154,10 @@ const PatientProfile: React.FC = () => {
         bloodType: userData.bloodType || '',
         allergies: userData.allergies || '',
         emergencyContact: userData.emergencyContact || '',
-        gender: userData.gender || '',
-        avatar: userData.avatar || ''
+        gender: userData.gender || ''
       };
       
       setFormData(profileData);
-      setAvatarPreview(userData.avatar || null);
     } catch (error) {
       console.error('Failed to load profile:', error);
       toast.error('Failed to load profile');
@@ -284,16 +169,9 @@ const PatientProfile: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      // Prepare the data to send to the backend
-      const dataToSend = {
-        ...formData,
-        // Ensure avatar is included if it was updated
-        avatar: avatarPreview || formData.avatar || ''
-      };
-      
       const response = await apiFetch<{ user: any }>('/api/auth/profile', {
         method: 'PUT',
-        body: JSON.stringify(dataToSend)
+        body: JSON.stringify(formData)
       });
       
       // Update auth context with all new user data
@@ -306,8 +184,7 @@ const PatientProfile: React.FC = () => {
         bloodType: response.user.bloodType,
         allergies: response.user.allergies,
         emergencyContact: response.user.emergencyContact,
-        gender: response.user.gender,
-        avatar: response.user.avatar
+        gender: response.user.gender
       } as any);
       
       toast.success('Profile updated successfully');
@@ -480,11 +357,11 @@ const PatientProfile: React.FC = () => {
                       <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
                         <div 
                           className="relative cursor-pointer group flex-shrink-0"
-                          onClick={handleAvatarClick}
+                          onClick={profilePhoto.view}
                         >
-                          {avatarPreview ? (
+                          {profilePhoto.url ? (
                             <img
-                              src={avatarPreview}
+                              src={profilePhoto.url}
                               alt="Profile"
                               className="w-20 h-20 md:w-24 md:h-24 rounded-full object-cover ring-4 ring-primary/20 group-hover:ring-primary/40 group-hover:scale-105 transition-all duration-200"
                             />
@@ -504,39 +381,32 @@ const PatientProfile: React.FC = () => {
                           <p className="text-sm md:text-base text-slate-600 dark:text-slate-400 mb-2">
                             {formData.email}
                           </p>
-                          {isEditing && (
-                            <div className="flex flex-wrap justify-center sm:justify-start gap-2 mt-3">
-                              <input
-                                type="file"
-                                ref={fileInputRef}
-                                onChange={handlePhotoChange}
-                                accept="image/*"
-                                className="hidden"
-                              />
+                          <div className="flex flex-wrap justify-center sm:justify-start gap-2 mt-3">
+                            <Button 
+                              type="button"
+                              variant="link" 
+                              size="sm" 
+                              className="h-auto text-xs md:text-sm font-semibold text-primary hover:text-primary/80"
+                              onClick={profilePhoto.choose}
+                              disabled={profilePhoto.busy}
+                            >
+                              <Camera className="h-3.5 w-3.5 mr-1.5" />
+                              Change Photo
+                            </Button>
+                            {profilePhoto.url && (
                               <Button 
                                 type="button"
                                 variant="link" 
                                 size="sm" 
-                                className="h-auto text-xs md:text-sm font-semibold text-primary hover:text-primary/80"
-                                onClick={() => fileInputRef.current?.click()}
+                                className="h-auto text-xs md:text-sm font-semibold text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                                onClick={profilePhoto.remove}
+                                disabled={profilePhoto.busy}
                               >
-                                <Camera className="h-3.5 w-3.5 mr-1.5" />
-                                Change Photo
+                                <X className="h-3.5 w-3.5 mr-1.5" />
+                                Remove
                               </Button>
-                              {avatarPreview && (
-                                <Button 
-                                  type="button"
-                                  variant="link" 
-                                  size="sm" 
-                                  className="h-auto text-xs md:text-sm font-semibold text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
-                                  onClick={handleRemovePhoto}
-                                >
-                                  <X className="h-3.5 w-3.5 mr-1.5" />
-                                  Remove
-                                </Button>
-                              )}
-                            </div>
-                          )}
+                            )}
+                          </div>
                         </div>
                       </div>
 
@@ -906,68 +776,7 @@ const PatientProfile: React.FC = () => {
         </div>
       </div>
 
-      {/* Image Crop Dialog - Enhanced & Responsive */}
-      <Dialog open={showImageDialog} onOpenChange={setShowImageDialog}>
-        <DialogContent className="max-w-[95vw] sm:max-w-[500px] p-0 rounded-2xl overflow-hidden">
-          <DialogHeader className="p-4 sm:p-6 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <DialogTitle className="text-lg md:text-xl font-bold text-slate-900 dark:text-slate-100">
-              Edit Profile Photo
-            </DialogTitle>
-          </DialogHeader>
-          <div className="p-4 sm:p-6 space-y-4">
-            {selectedImage && (
-              <div className="relative w-full h-[50vh] sm:h-[350px] bg-slate-100 dark:bg-slate-800 rounded-xl overflow-hidden">
-                <Cropper
-                  image={selectedImage}
-                  crop={crop}
-                  zoom={zoom}
-                  aspect={1}
-                  onCropChange={setCrop}
-                  onZoomChange={setZoom}
-                  onCropComplete={onCropComplete}
-                  cropShape="round"
-                  showGrid={false}
-                />
-              </div>
-            )}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Zoom</Label>
-                <span className="text-xs font-medium text-slate-500">{Math.round(zoom * 100)}%</span>
-              </div>
-              <input
-                type="range"
-                min={1}
-                max={3}
-                step={0.1}
-                value={zoom}
-                onChange={(e) => setZoom(Number(e.target.value))}
-                className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-primary"
-              />
-            </div>
-          </div>
-          <DialogFooter className="flex-col-reverse sm:flex-row gap-2 p-4 sm:p-6 pt-3 border-t border-slate-100 dark:border-slate-800">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setShowImageDialog(false);
-                setSelectedImage(null);
-              }}
-              className="w-full sm:w-auto h-11 rounded-xl border-2"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              onClick={handleSaveCroppedImage}
-              className="w-full sm:w-auto h-11 rounded-xl bg-gradient-to-r from-primary to-primary/90 font-semibold shadow-lg hover:shadow-xl hover:scale-[1.02] transition-all"
-            >
-              Apply Photo
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {profilePhoto.dialog}
 
       {/* Password Change Dialog - Enhanced & Responsive */}
       <Dialog open={showPasswordDialog} onOpenChange={setShowPasswordDialog}>
