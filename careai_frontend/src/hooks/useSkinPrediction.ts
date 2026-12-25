@@ -10,7 +10,7 @@ export interface PredictionResult {
   description: string;
   recommendations: string[];
   alternative_diagnoses?: { condition: string; confidence: number }[];
-  /** True when the model is unsure; `note` then explains what to do */
+  /** True when the model is unsure: `condition` is then "No clear match" and `note` explains what to do */
   low_confidence?: boolean;
   note?: string | null;
   disclaimer: string;
@@ -35,6 +35,8 @@ export function useSkinPrediction() {
   const [image, setImage] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [result, setResult] = useState<PredictionResult | null>(null);
+  /** Why the last analysis gave no result, e.g. the photo does not show skin */
+  const [error, setError] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [progress, setProgress] = useState(0);
 
@@ -50,6 +52,7 @@ export function useSkinPrediction() {
     }
     setImage(file);
     setResult(null);
+    setError(null);
     const reader = new FileReader();
     reader.onload = (e) => setPreview(e.target?.result as string);
     reader.readAsDataURL(file);
@@ -64,6 +67,7 @@ export function useSkinPrediction() {
     setIsAnalyzing(true);
     setProgress(0);
     setResult(null);
+    setError(null);
 
     // The model gives no progress events, so move the bar steadily up to 90% while waiting
     const progressInterval = setInterval(() => setProgress((p) => Math.min(p + 15, 90)), 300);
@@ -80,7 +84,7 @@ export function useSkinPrediction() {
       toast.success('Analysis complete!');
     } catch (error: any) {
       console.error('Prediction error:', error);
-      toast.error(error.message || 'Failed to analyze image. Please try again later.');
+      setError(error.message || 'Failed to analyze image. Please try again later.');
     } finally {
       clearInterval(progressInterval);
       setIsAnalyzing(false);
@@ -91,9 +95,10 @@ export function useSkinPrediction() {
     setImage(null);
     setPreview(null);
     setResult(null);
+    setError(null);
     setIsAnalyzing(false);
     setProgress(0);
   };
 
-  return { image, preview, result, isAnalyzing, progress, selectImage, analyze, reset };
+  return { image, preview, result, error, isAnalyzing, progress, selectImage, analyze, reset };
 }

@@ -38,7 +38,7 @@ import { useNavigate } from 'react-router-dom';
 const SkinPrediction: React.FC = () => {
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { preview, result, isAnalyzing, progress, selectImage, analyze, reset } = useSkinPrediction();
+  const { preview, result, error, isAnalyzing, progress, selectImage, analyze, reset } = useSkinPrediction();
   const [isDragging, setIsDragging] = useState(false);
 
   const handleDragEnter = (e: React.DragEvent) => {
@@ -227,6 +227,8 @@ const SkinPrediction: React.FC = () => {
                             )}
                           </div>
                           
+                          <LowConfidenceNote note={error} />
+
                           {!isAnalyzing && !result && (
                             <motion.div
                               initial={{ opacity: 0, y: 10 }}
@@ -347,16 +349,18 @@ const SkinPrediction: React.FC = () => {
                                   className: `h-6 w-6 ${getUrgencyColor(result.severity)}` 
                                 })}
                               </div>
-                              <Badge 
-                                variant="secondary"
-                                className={`text-xs font-medium ${
-                                  result.severity === 'high' ? 'bg-destructive/20 text-destructive' :
-                                  result.severity === 'medium' ? 'bg-warning/20 text-warning' :
-                                  'bg-success/20 text-success'
-                                }`}
-                              >
-                                {result.severity} Severity
-                              </Badge>
+                              {!result.low_confidence && (
+                                <Badge 
+                                  variant="secondary"
+                                  className={`text-xs font-medium ${
+                                    result.severity === 'high' ? 'bg-destructive/20 text-destructive' :
+                                    result.severity === 'medium' ? 'bg-warning/20 text-warning' :
+                                    'bg-success/20 text-success'
+                                  }`}
+                                >
+                                  {result.severity} Severity
+                                </Badge>
+                              )}
                             </div>
                           </div>
                           
@@ -376,7 +380,7 @@ const SkinPrediction: React.FC = () => {
                             <div className="space-y-4">
                               <h4 className="font-semibold text-base sm:text-lg flex items-center gap-2">
                                 <Eye className="h-5 w-5 text-primary" />
-                                Alternative Possibilities
+                                {result.low_confidence ? 'Possible Matches' : 'Alternative Possibilities'}
                               </h4>
                               <div className="space-y-2">
                                 {result.alternative_diagnoses.map((alt, idx) => (
@@ -389,7 +393,7 @@ const SkinPrediction: React.FC = () => {
                                   >
                                     <div className="flex items-center gap-3">
                                       <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">
-                                        #{idx + 2}
+                                        #{idx + (result.low_confidence ? 1 : 2)}
                                       </div>
                                       <span className="text-sm sm:text-base font-medium">{alt.condition}</span>
                                     </div>
@@ -564,8 +568,8 @@ const SkinPrediction: React.FC = () => {
                   </CardHeader>
                   <CardContent className="space-y-4">
                     {[
-                      { label: 'Supported Conditions', value: '15+', icon: Brain },
-                      { label: 'Accuracy Rate', value: '94%', icon: Zap },
+                      { label: 'Supported Conditions', value: '23', icon: Brain },
+                      { label: 'Correct in Top 3', value: '79%', icon: Zap },
                       { label: 'Analysis Speed', value: '<5s', icon: Clock },
                     ].map((stat, idx) => (
                       <motion.div 

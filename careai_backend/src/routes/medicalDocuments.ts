@@ -1,7 +1,7 @@
-import express, { Request, Response, NextFunction } from 'express';
+import express, { Request, Response } from 'express';
 import mongoose from 'mongoose';
-import multer from 'multer';
 import { requireAuth, AuthPayload } from '../middleware/auth.js';
+import { singleFileUpload } from '../middleware/upload.js';
 import { PatientMedicalHistory } from '../models/PatientMedicalHistory.js';
 import { env, mlServiceHeaders } from '../config/env.js';
 import {
@@ -27,27 +27,11 @@ interface ExtractedMedicalData {
   rawText: string;
 }
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
-const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'application/pdf'];
-
 // Keep the file in memory only long enough to send it to Backblaze
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_FILE_SIZE, files: 1 },
-  fileFilter: (_req, file, cb) => {
-    if (ALLOWED_TYPES.includes(file.mimetype)) return cb(null, true);
-    cb(new Error('Only JPG, PNG, WebP or PDF files are allowed'));
-  },
+const handleFileUpload = singleFileUpload({
+  maxMB: 10,
+  types: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'application/pdf'],
 });
-
-/** Runs multer and turns its errors into clean 400 responses */
-function handleFileUpload(req: Request, res: Response, next: NextFunction) {
-  upload.single('file')(req, res, (err: any) => {
-    if (!err) return next();
-    const message = err?.code === 'LIMIT_FILE_SIZE' ? 'File is larger than 10 MB' : err.message;
-    return res.status(400).json({ message });
-  });
-}
 
 /** extractedData arrives as a JSON string in multipart forms */
 function normalizeExtractedData(input: any): ExtractedMedicalData {

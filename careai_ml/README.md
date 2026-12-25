@@ -13,6 +13,7 @@ FastAPI service (port 5000) for skin-condition prediction and the RAG medical as
 | `models/embeddings/` | all-MiniLM-L6-v2 (ONNX), shipped with the app so cold starts need no download |
 | `knowledge_base/medical_docs/` | `.txt` / `.pdf` documents indexed when the knowledge collection is empty |
 | `training/skin_model_training.ipynb` | Kaggle notebook that trains the skin model and exports the ONNX file (not deployed) |
+| `training/add_skin_check.py` | Adds the "is this skin?" output to the exported ONNX file (not deployed) |
 | `scripts/` | One-time maintenance scripts (not deployed) |
 
 ## Run locally
@@ -39,9 +40,11 @@ Set the variables from `.env.example` in the FastAPI Cloud dashboard (mark keys 
 ## Skin model
 
 - **Accuracy** (DermNet test set, duplicates removed): top-1 60%, top-3 79%. The app shows the top answer plus two alternatives.
-- **Not-skin check:** the model labels any picture as one of its 23 classes, so photos with too little skin colour are rejected first (400 with a message).
-- **Low confidence:** below 40% confidence the response has `low_confidence: true` and a `note` asking for a clearer photo.
-- **Retraining:** run `training/skin_model_training.ipynb` on Kaggle, then copy `skin_disease_model.onnx` and `classes.json` (as `skin_classes.json`) into `models/`. Every class name needs an entry in `skin_conditions.py`; the service checks this at startup.
+- **Not-skin check:** the model labels any picture as one of its 23 classes, so the ONNX file has a second output, `skin_probability`. Below 0.5 (`MIN_SKIN_PROBABILITY`) the photo is rejected (400 with a message) and no condition is reported.
+  - Trained on DermNet, SCIN (phone photos), PAD-UFES-20 (phone photos of lesions) and lesion close-ups, against Places365, DTD textures, Food-101, Imagenette, cats and dogs, chest X-rays and forms (up to 2,000 photos per source).
+  - On photos not used for training: 96-98% of skin photos accepted; wrongly accepted: landscapes 0.2%, food 0.8%, everyday objects 2-4%, close-up textures 7%.
+- **Low confidence:** below 40% confidence the top answer is right only about 1 time in 3, so `condition` is "No clear match", the top three are returned as possibilities, `severity` is the most urgent of them, and the response has `low_confidence: true` and a `note`.
+- **Retraining:** run `training/skin_model_training.ipynb` on Kaggle, run `training/add_skin_check.py` on the exported `skin_disease_model.onnx` to write the final file into `models/`, and copy `classes.json` there as `skin_classes.json`. The service refuses a model without the skin check. Every class name needs an entry in `skin_conditions.py`; the service checks this at startup.
 
 ## Embeddings
 

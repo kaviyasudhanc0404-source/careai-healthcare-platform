@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema } from 'mongoose';
+import { deleteAvatar, isCloudinaryUrl } from '../lib/cloudinary.js';
 
 export type UserRole = 'patient' | 'doctor' | 'admin';
 
@@ -50,6 +51,13 @@ const UserSchema = new Schema<IUser>(
   },
   { timestamps: true }
 );
+
+// Deleting an account (findByIdAndDelete) also deletes its Cloudinary profile photo
+UserSchema.post('findOneAndDelete', (doc: IUser | null) => {
+  if (doc && isCloudinaryUrl(doc.avatar)) {
+    deleteAvatar(String(doc._id)).catch((err) => console.error('Could not delete profile photo:', err?.message || err));
+  }
+});
 
 export const User = mongoose.model<IUser>('User', UserSchema);
 

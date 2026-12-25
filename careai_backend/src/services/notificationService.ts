@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { Notification } from '../models/Notification.js';
 import { User } from '../models/User.js';
 
@@ -114,4 +115,90 @@ export async function notifyPatientProfileCompletion(patientId: string, patientN
     type: 'info',
     metadata: { type: 'patient_registration', patientId },
   });
+}
+
+// ---------- Reading and removing a user's notifications ----------
+
+type Viewer = { _id: unknown; role: string; createdAt?: Date };
+
+const AUDIENCE_BY_ROLE: Record<string, string> = { doctor: 'doctors', patient: 'patients' };
+
+/**
+ * Notifications this user can see: broadcasts for everyone or their role, and the ones
+ * sent to them, from the day they joined, minus broadcasts they removed.
+ * Every user route filters with this, so a user can never touch someone else's notification.
+ */
+export function visibleTo(user: Viewer, notificationId?: string) {
+  const userId = new mongoose.Types.ObjectId(String(user._id));
+  const audiences = ['all', AUDIENCE_BY_ROLE[user.role]].filter(Boolean);
+  return {
+    ...(notificationId ? { _id: notificationId } : {}),
+    $or: [
+      { targetAudience: { $in: audiences } },
+      { targetAudience: 'individual', specificUsers: userId },
+    ],
+    ...(user.createdAt ? { sentDate: { $gte: user.createdAt } } : {}),
+    deletedBy: { $ne: userId },
+  };
+}
+
+/** Mark one notification (or all of them) as read. Returns how many changed. */
+export async function markRead(user: Viewer, notificationId?: string): Promise<number> {
+  const userId = new mongoose.Types.ObjectId(String(user._id));
+  const result = await Notification.updateMany(
+    { ...visibleTo(user, notificationId), readBy: { $ne: userId } },
+    { $addToSet: { readBy: userId } },
+  );
+  return result.matchedCount;
+}
+
+/**
+ * Delete one notification (or all of them) for this user. Returns how many were removed.
+ * - Sent to this user: they are taken off it, and once nobody is left the record is
+ *   deleted from the database for good.
+ * - An admin broadcast to everyone/a role: hidden for this user only, because other users
+ *   still need it (the admin removes it for everyone in the Notification Center).
+ */
+export async function removeForUser(user: Viewer, notificationId?: string): Promise<number> {
+  const userId = new mongoose.Types.ObjectId(String(user._id));
+  const filter = visibleTo(user, notificationId);
+
+  const personal = await Notification.updateMany(
+    { ...filter, targetAudience: 'individual' },
+    { $pull: { specificUsers: userId, readBy: userId } },
+  );
+  const broadcast = await Notification.updateMany(
+    { ...filter, targetAudience: { $ne: 'individual' } },
+    { $addToSet: { deletedBy: userId } },
+  );
+  await deleteEmptyNotifications();
+  return personal.modifiedCount + broadcast.modifiedCount;
+}
+
+/** Personal notifications with no recipients left are deleted for good */
+function deleteEmptyNotifications() {
+  return Notification.deleteMany({ targetAudience: 'individual', specificUsers: { $size: 0 } });
+}
+
+/**
+ * One-time cleanup: personal notifications users "cleared" before deletes became permanent
+ * were only hidden. Take those users off them and delete the ones nobody has left.
+ */
+export async function purgeClearedNotifications(): Promise<void> {
+  try {
+    await Notification.updateMany(
+      { targetAudience: 'individual', 'deletedBy.0': { $exists: true } },
+      [{
+        $set: {
+          specificUsers: { $setDifference: ['$specificUsers', '$deletedBy'] },
+          readBy: { $setDifference: ['$readBy', '$deletedBy'] },
+          deletedBy: [],
+        },
+      }],
+    );
+    const { deletedCount } = await deleteEmptyNotifications();
+    if (deletedCount > 0) console.log(`🧹 Deleted ${deletedCount} cleared notification(s)`);
+  } catch (error) {
+    console.error('Failed to purge cleared notifications:', error);
+  }
 }

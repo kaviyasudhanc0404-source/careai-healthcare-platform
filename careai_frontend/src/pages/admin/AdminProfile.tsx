@@ -7,11 +7,10 @@ import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiFetch } from '@/lib/api';
-import Cropper from 'react-easy-crop';
+import { useProfilePhoto } from '@/hooks/useProfilePhoto';
 import {
   User,
   Mail,
@@ -25,7 +24,6 @@ import {
   Eye,
   EyeOff,
   Camera,
-  Trash2,
   Check,
   AlertCircle
 } from 'lucide-react';
@@ -38,20 +36,13 @@ const AdminProfile: React.FC = () => {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
-  const [showImageDialog, setShowImageDialog] = useState(false);
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [crop, setCrop] = useState({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
-  const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
+  const profilePhoto = useProfilePhoto();
 
   const [profile, setProfile] = useState({
     name: user?.name || '',
     email: user?.email || '',
     username: user?.username || '',
-    phone: '',
-    avatar: user?.avatar || ''
+    phone: ''
   });
 
   const [passwordData, setPasswordData] = useState({
@@ -70,10 +61,8 @@ const AdminProfile: React.FC = () => {
         name: user.name || '',
         email: user.email || '',
         username: user.username || '',
-        phone: user.phone || '',
-        avatar: user.avatar || ''
+        phone: user.phone || ''
       });
-      setAvatarPreview(user.avatar || null);
     }
   }, [user]);
 
@@ -85,115 +74,11 @@ const AdminProfile: React.FC = () => {
           name: response.user.name || '',
           email: response.user.email || '',
           username: response.user.username || '',
-          phone: response.user.phone || '',
-          avatar: response.user.avatar || ''
+          phone: response.user.phone || ''
         });
-        setAvatarPreview(response.user.avatar || null);
       }
     } catch (error) {
       console.error('Failed to fetch profile:', error);
-    }
-  };
-
-  // Image cropping functions
-  const createImage = (url: string): Promise<HTMLImageElement> =>
-    new Promise((resolve, reject) => {
-      const image = new Image();
-      image.addEventListener('load', () => resolve(image));
-      image.addEventListener('error', (error) => reject(error));
-      image.setAttribute('crossOrigin', 'anonymous');
-      image.src = url;
-    });
-
-  const getCroppedImg = async (
-    imageSrc: string,
-    pixelCrop: any
-  ): Promise<string> => {
-    const image = await createImage(imageSrc);
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-
-    if (!ctx) {
-      throw new Error('Failed to get canvas context');
-    }
-
-    canvas.width = 300;
-    canvas.height = 300;
-
-    ctx.drawImage(
-      image,
-      pixelCrop.x,
-      pixelCrop.y,
-      pixelCrop.width,
-      pixelCrop.height,
-      0,
-      0,
-      300,
-      300
-    );
-
-    return canvas.toDataURL('image/jpeg', 0.95);
-  };
-
-  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (!file.type.startsWith('image/')) {
-        toast.error('Please select an image file');
-        return;
-      }
-
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error('Image size should be less than 5MB');
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setSelectedImage(reader.result as string);
-        setShowImageDialog(true);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const onCropComplete = React.useCallback((_: any, croppedAreaPixels: any) => {
-    setCroppedAreaPixels(croppedAreaPixels);
-  }, []);
-
-  const handleSaveCroppedImage = async () => {
-    try {
-      if (selectedImage && croppedAreaPixels) {
-        const croppedImage = await getCroppedImg(selectedImage, croppedAreaPixels);
-        setAvatarPreview(croppedImage);
-        setProfile(prev => ({ ...prev, avatar: croppedImage }));
-        setShowImageDialog(false);
-        setSelectedImage(null);
-        toast.success('Profile photo updated');
-      }
-    } catch (error) {
-      console.error('Error cropping image:', error);
-      toast.error('Failed to crop image');
-    }
-  };
-
-  const handleRemovePhoto = () => {
-    setAvatarPreview(null);
-    setProfile(prev => ({ ...prev, avatar: '' }));
-    setShowImageDialog(false);
-    setSelectedImage(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-    toast.success('Profile photo removed');
-  };
-
-  const handleAvatarClick = () => {
-    if (avatarPreview) {
-      setSelectedImage(avatarPreview);
-      setShowImageDialog(true);
-      setCrop({ x: 0, y: 0 });
-      setZoom(1);
     }
   };
 
@@ -206,8 +91,7 @@ const AdminProfile: React.FC = () => {
           name: profile.name,
           email: profile.email,
           username: profile.username,
-          phone: profile.phone,
-          avatar: profile.avatar
+          phone: profile.phone
         })
       });
       
@@ -215,8 +99,7 @@ const AdminProfile: React.FC = () => {
       
       updateUser({
         name: response.user.name,
-        email: response.user.email,
-        avatar: response.user.avatar
+        email: response.user.email
       });
       
       await fetchProfile();
@@ -367,10 +250,10 @@ const AdminProfile: React.FC = () => {
                   >
                     <Avatar 
                       className="h-28 w-28 sm:h-32 sm:w-32 border-4 border-primary/20 cursor-pointer hover:border-primary/40 transition-all duration-300 shadow-lg ring-4 ring-primary/5 hover:ring-primary/10"
-                      onClick={handleAvatarClick}
+                      onClick={profilePhoto.view}
                     >
-                      {avatarPreview ? (
-                        <AvatarImage src={avatarPreview} alt={profile.name} className="object-cover" />
+                      {profilePhoto.url ? (
+                        <AvatarImage src={profilePhoto.url} alt={profile.name} className="object-cover" />
                       ) : (
                         <AvatarFallback className="text-3xl sm:text-4xl font-bold bg-gradient-to-br from-primary to-primary/60 text-white">
                           {getInitials(profile.name || 'Admin')}
@@ -378,32 +261,23 @@ const AdminProfile: React.FC = () => {
                       )}
                     </Avatar>
                   </motion.div>
-                  {isEditing && (
-                    <>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        onChange={handlePhotoChange}
-                        className="hidden"
-                      />
-                      <motion.div
-                        initial={{ scale: 0 }}
-                        animate={{ scale: 1 }}
-                        transition={{ type: "spring", stiffness: 260, damping: 20 }}
-                      >
-                        <Button
-                          size="icon"
-                          variant="default"
-                          className="absolute -bottom-2 -right-2 h-11 w-11 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 ring-2 ring-background"
-                          onClick={() => fileInputRef.current?.click()}
-                          type="button"
-                        >
-                          <Camera className="h-5 w-5" />
-                        </Button>
-                      </motion.div>
-                    </>
-                  )}
+                  <motion.div
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    transition={{ type: "spring", stiffness: 260, damping: 20 }}
+                  >
+                    <Button
+                      size="icon"
+                      variant="default"
+                      className="absolute -bottom-2 -right-2 h-11 w-11 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 ring-2 ring-background"
+                      onClick={profilePhoto.choose}
+                      disabled={profilePhoto.busy}
+                      aria-label="Change profile photo"
+                      type="button"
+                    >
+                      <Camera className="h-5 w-5" />
+                    </Button>
+                  </motion.div>
                 </div>
                 <div className="flex-1 text-center sm:text-left space-y-3">
                   <h3 className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
@@ -558,10 +432,8 @@ const AdminProfile: React.FC = () => {
                             name: user.name || '',
                             email: user.email || '',
                             username: user.username || '',
-                            phone: user.phone || '',
-                            avatar: user.avatar || ''
+                            phone: user.phone || ''
                           });
-                          setAvatarPreview(user.avatar || null);
                         }
                       }}
                       disabled={isLoading}
@@ -787,104 +659,7 @@ const AdminProfile: React.FC = () => {
         </motion.div>
       </motion.div>
 
-      {/* Image Crop Dialog */}
-      <Dialog open={showImageDialog} onOpenChange={setShowImageDialog}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-semibold flex items-center gap-2">
-              <Camera className="h-5 w-5" />
-              {selectedImage && !isEditing ? 'Profile Photo' : 'Crop Profile Photo'}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="relative w-full h-80 sm:h-96 bg-gradient-to-br from-gray-100 to-gray-50 rounded-lg overflow-hidden shadow-inner">
-            {selectedImage && (
-              <>
-                {isEditing || croppedAreaPixels ? (
-                  <Cropper
-                    image={selectedImage}
-                    crop={crop}
-                    zoom={zoom}
-                    aspect={1}
-                    onCropChange={setCrop}
-                    onZoomChange={setZoom}
-                    onCropComplete={onCropComplete}
-                    cropShape="round"
-                  />
-                ) : (
-                  <motion.img 
-                    initial={{ scale: 0.9, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ duration: 0.3 }}
-                    src={selectedImage} 
-                    alt="Profile" 
-                    className="w-full h-full object-contain"
-                  />
-                )}
-              </>
-            )}
-          </div>
-          {isEditing && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Label className="text-sm font-medium">Zoom Level</Label>
-                <Badge variant="outline" className="text-xs">
-                  {zoom.toFixed(1)}x
-                </Badge>
-              </div>
-              <input
-                type="range"
-                min={1}
-                max={3}
-                step={0.1}
-                value={zoom}
-                onChange={(e) => setZoom(Number(e.target.value))}
-                className="w-full h-2 bg-primary/20 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:cursor-pointer hover:[&::-webkit-slider-thumb]:bg-primary/90 [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:transition-all"
-              />
-            </div>
-          )}
-          <DialogFooter className="gap-2 flex-col sm:flex-row">
-            {isEditing ? (
-              <>
-                <Button
-                  variant="outline"
-                  onClick={handleRemovePhoto}
-                  className="flex items-center justify-center gap-2 w-full sm:w-auto order-3 sm:order-1 hover:bg-destructive hover:text-destructive-foreground"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  Remove Photo
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setShowImageDialog(false);
-                    setSelectedImage(null);
-                  }}
-                  className="w-full sm:w-auto order-2"
-                >
-                  Cancel
-                </Button>
-                <Button 
-                  onClick={handleSaveCroppedImage}
-                  className="w-full sm:w-auto order-1 sm:order-3 hover:shadow-lg transition-all duration-200"
-                >
-                  <Save className="h-4 w-4 mr-2" />
-                  Save Photo
-                </Button>
-              </>
-            ) : (
-              <Button
-                onClick={() => {
-                  setShowImageDialog(false);
-                  setSelectedImage(null);
-                }}
-                className="w-full hover:shadow-lg transition-all duration-200"
-              >
-                Close
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {profilePhoto.dialog}
     </div>
   );
 };

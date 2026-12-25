@@ -1,6 +1,6 @@
 import { Info } from 'lucide-react';
 
-/** Shown when the skin model is not confident about a photo */
+/** Shown when the skin model is not confident about a photo, or could not analyze it */
 const LowConfidenceNote = ({ note }: { note?: string | null }) =>
   note ? (
     <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-900/20">
