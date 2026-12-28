@@ -12,7 +12,7 @@ const ENDPOINT = '/api/profile-photo';
 
 /**
  * Profile photo of the logged-in user (admin, doctor or patient), stored in Cloudinary.
- * Changes are saved straight away and update the photo everywhere (sidebar, header...).
+ * Changes are saved straight away and update the photo everywhere (header, lists...).
  *
  *   const profilePhoto = useProfilePhoto();
  *   <img src={profilePhoto.url} onClick={profilePhoto.view} />

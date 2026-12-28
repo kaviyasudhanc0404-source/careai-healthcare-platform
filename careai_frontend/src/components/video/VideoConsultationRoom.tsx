@@ -1,42 +1,32 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Input } from '@/components/ui/input';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Separator } from '@/components/ui/separator';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
-import {
-  Video,
-  VideoOff,
-  Mic,
-  MicOff,
-  Phone,
-  MessageSquare,
-  Monitor,
-  Clock,
-  User,
-  Send,
-  AlertTriangle,
-  Loader2,
-  X,
-  Maximize2,
-  Minimize2,
-  ArrowLeft,
-  PhoneOff,
-  Calendar,
-  Shield,
-  CheckCircle
-} from 'lucide-react';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api';
+import { cn } from '@/lib/utils';
+import { BRAND, BrandLoader, Logo } from '@/components/brand/Logo';
+import Lights from '@/components/brand/Lights';
+import { doctorName } from '@/components/doctors/doctor';
+import {
+  AlertTriangle, ArrowLeft, Clock, Maximize2, MessageSquare, Mic, MicOff, Minimize2, Monitor, PhoneOff, Send, Video, VideoOff, X, type IconType,
+} from '@/components/icons';
+import { EmptyState, PersonAvatar } from '@/components/kit';
+import { confirmAction } from '@/components/kit/confirm';
+import { to12h } from '@/components/patient/useBooking';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import ChatBubble from '@/components/visits/ChatBubble';
+import { dayName } from '@/components/visits/visit';
 
 // Jitsi types
+interface JitsiApi {
+  addListener: <T>(event: string, listener: (detail: T) => void) => void;
+  executeCommand: (command: string) => void;
+  dispose: () => void;
+}
+
 declare global {
   interface Window {
-    JitsiMeetExternalAPI: any;
+    JitsiMeetExternalAPI: new (domain: string, options: object) => JitsiApi;
   }
 }
 
@@ -85,8 +75,8 @@ interface VideoSession {
 interface JitsiConfig {
   domain: string;
   scriptUrl: string;
-  configOverwrite: any;
-  interfaceConfigOverwrite: any;
+  configOverwrite: Record<string, unknown>;
+  interfaceConfigOverwrite: Record<string, unknown>;
   userInfo?: {
     displayName: string;
     email: string;
@@ -115,9 +105,9 @@ const VideoConsultationRoom: React.FC = () => {
   
   // Refs
   const jitsiContainerRef = useRef<HTMLDivElement>(null);
-  const jitsiApiRef = useRef<any>(null);
+  const jitsiApiRef = useRef<JitsiApi | null>(null);
   const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const chatScrollRef = useRef<HTMLDivElement>(null);
+  const chatEndRef = useRef<HTMLDivElement>(null);
   
   // State
   const [session, setSession] = useState<VideoSession | null>(null);
@@ -139,10 +129,6 @@ const VideoConsultationRoom: React.FC = () => {
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   
-  // Dialog states
-  const [showExitDialog, setShowExitDialog] = useState(false);
-  const [showCancelDialog, setShowCancelDialog] = useState(false);
-  const [isCancelling, setIsCancelling] = useState(false);
 
   // Fetch session details
   const fetchSession = useCallback(async () => {
@@ -170,10 +156,9 @@ const VideoConsultationRoom: React.FC = () => {
       }
       
       setError(null);
-    } catch (err: any) {
-      setError(err.message || 'Failed to load video session');
-      toast.error('Error', { description: err.message || 'Failed to load video session' });
-    } finally {
+    } catch (err) {
+      setError((err as Error).message || 'Failed to load video session');
+          } finally {
       setIsLoading(false);
     }
   }, [appointmentId]);
@@ -217,10 +202,8 @@ const VideoConsultationRoom: React.FC = () => {
 
   // Auto-scroll chat
   useEffect(() => {
-    if (chatScrollRef.current) {
-      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
-    }
-  }, [chatMessages]);
+    if (isChatOpen) chatEndRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [chatMessages.length, isChatOpen]);
 
   // Join video call
   const handleJoinCall = async () => {
@@ -253,7 +236,7 @@ const VideoConsultationRoom: React.FC = () => {
         parentNode: jitsiContainerRef.current,
         configOverwrite: {
           ...response.jitsiConfig.configOverwrite,
-          subject: `Care AI Video Consultation`,
+          subject: `${BRAND} visit`,
         },
         interfaceConfigOverwrite: response.jitsiConfig.interfaceConfigOverwrite,
         userInfo: {
@@ -268,7 +251,7 @@ const VideoConsultationRoom: React.FC = () => {
       jitsiApiRef.current.addListener('videoConferenceJoined', () => {
         setHasJoined(true);
         setRemainingTime(session.maxDuration * 60); // Convert to seconds
-        toast.success('Joined Successfully', { description: 'You have joined the video consultation.' });
+        toast.success('You are in the call');
       });
       
       jitsiApiRef.current.addListener('videoConferenceLeft', () => {
@@ -290,8 +273,8 @@ const VideoConsultationRoom: React.FC = () => {
       jitsiApiRef.current.addListener('readyToClose', () => {
         handleEndCall(false);
       });
-    } catch (err: any) {
-      toast.error('Failed to join', { description: err.message || 'Could not join the video call' });
+    } catch (err) {
+      toast.error('The call did not open', { description: (err as Error).message || 'Check your connection and try again.' });
     } finally {
       setIsJoining(false);
     }
@@ -312,20 +295,12 @@ const VideoConsultationRoom: React.FC = () => {
       }
       
       // Call end API
-      await apiFetch(`/api/video-consultation/end/${appointmentId}`, {
-        method: 'POST',
-        body: JSON.stringify({
-          reason: isAutoEnd ? 'Session time limit reached (15 minutes)' : undefined
-        })
-      });
-      
-      toast.success('Consultation Ended', { description: isAutoEnd 
-          ? 'The consultation has automatically ended after 15 minutes.'
-          : 'You have left the video consultation.' });
-      
+      // A reason would mark the visit as cancelled, so none is sent when the time simply ran out
+      await apiFetch(`/api/video-consultation/end/${appointmentId}`, { method: 'POST', body: '{}' });
+      toast.success(isAutoEnd ? 'The time for this visit is over' : 'Visit ended');
       // Navigate to summary or back
       navigate(`/video-consultation/summary/${appointmentId}`);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error ending call:', err);
       navigate(-1);
     }
@@ -351,14 +326,16 @@ const VideoConsultationRoom: React.FC = () => {
   };
 
   const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      jitsiContainerRef.current?.requestFullscreen();
-      setIsFullscreen(true);
-    } else {
-      document.exitFullscreen();
-      setIsFullscreen(false);
-    }
+    if (document.fullscreenElement) document.exitFullscreen();
+    else jitsiContainerRef.current?.requestFullscreen?.();
   };
+
+  // Also follows the Esc key, which leaves full screen without our button
+  useEffect(() => {
+    const follow = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', follow);
+    return () => document.removeEventListener('fullscreenchange', follow);
+  }, []);
 
   // Send chat message
   const handleSendMessage = async () => {
@@ -375,50 +352,36 @@ const VideoConsultationRoom: React.FC = () => {
       
       setChatMessages(response.chatMessages);
       setChatMessage('');
-    } catch (err: any) {
-      toast.error('Failed to send message', { description: err.message });
+    } catch (err) {
+      toast.error('Message not sent', { description: (err as Error).message });
     }
   };
 
-  // Handle exit without ending call (go back)
-  const handleExit = () => {
-    if (hasJoined) {
-      setShowExitDialog(true);
-    } else {
-      navigate(-1);
-    }
-  };
-
-  // Confirm exit
-  const confirmExit = () => {
-    if (jitsiApiRef.current) {
-      jitsiApiRef.current.dispose();
-      jitsiApiRef.current = null;
-    }
-    if (timerIntervalRef.current) {
-      clearInterval(timerIntervalRef.current);
-    }
-    setShowExitDialog(false);
+  // Leave without ending the visit; it can be opened again while time is left
+  const handleExit = async () => {
+    if (hasJoined && !(await confirmAction({ title: 'Leave this call?', text: 'You can come back while there is time left.', action: 'Leave call' }))) return;
+    jitsiApiRef.current?.dispose();
+    jitsiApiRef.current = null;
+    if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     navigate(-1);
   };
 
-  // Handle cancel consultation
+  // Ending closes the visit for both people
+  const finishVisit = async () => {
+    if (await confirmAction({ title: 'End this visit?', text: 'It ends for both of you and cannot be opened again. To step out for a moment, use the back arrow.', action: 'End visit' })) handleEndCall(false);
+  };
+
   const handleCancelConsultation = async () => {
-    setIsCancelling(true);
+    if (!(await confirmAction({ title: 'Cancel this visit?', text: 'You will need to book again to get a new time.', action: 'Cancel visit' }))) return;
     try {
       await apiFetch(`/api/appointments/${appointmentId}/cancel`, {
         method: 'PUT',
         body: JSON.stringify({ reason: 'Cancelled by user before joining' })
       });
-      
-      toast.success('Consultation Cancelled', { description: 'The video consultation has been cancelled.' });
-      
-      setShowCancelDialog(false);
+      toast.success('Visit cancelled');
       navigate(-1);
-    } catch (err: any) {
-      toast.error('Failed to cancel', { description: err.message || 'Could not cancel the consultation' });
-    } finally {
-      setIsCancelling(false);
+    } catch (err) {
+      toast.error('The visit was not cancelled', { description: (err as Error).message });
     }
   };
 
@@ -447,475 +410,92 @@ const VideoConsultationRoom: React.FC = () => {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // Format timestamp
-  const formatTimestamp = (timestamp: string): string => {
-    return new Date(timestamp).toLocaleTimeString([], { 
-      hour: '2-digit', 
-      minute: '2-digit' 
-    });
-  };
+  if (isLoading) return <BrandLoader full label="Opening your visit" />;
 
-  // Loading state
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center">
-        <div className="text-center">
-          <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
-          <p className="text-white text-lg">Loading video consultation...</p>
-        </div>
-      </div>
-    );
-  }
-
-  // Error state
   if (error || !session) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center p-4">
-        <Card className="max-w-md w-full">
-          <CardContent className="pt-6 text-center">
-            <AlertTriangle className="h-16 w-16 text-red-500 mx-auto mb-4" />
-            <h2 className="text-xl font-semibold mb-2">Unable to Load Session</h2>
-            <p className="text-muted-foreground mb-4">{error || 'Session not found'}</p>
-            <Button onClick={() => navigate(-1)}>Go Back</Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
+    return <EmptyState icon={AlertTriangle} title="This call did not open" text={error || 'The visit was not found.'} action={<Button onClick={() => navigate(-1)}>Go back</Button>} className="min-h-[100dvh] justify-center" />;
   }
+
+  const { appointment } = session;
+  const other = isDoctor ? appointment.patientName : doctorName(appointment.doctor.user.name);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
-      {/* Exit Confirmation Dialog */}
-      <Dialog open={showExitDialog} onOpenChange={setShowExitDialog}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-yellow-500" />
-              Leave Video Call?
-            </DialogTitle>
-            <DialogDescription>
-              You are currently in a video consultation. If you leave now, the call will be disconnected. 
-              The consultation can be resumed if time permits.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="flex gap-2 sm:gap-0">
-            <Button variant="outline" onClick={() => setShowExitDialog(false)}>
-              Stay in Call
-            </Button>
-            <Button variant="destructive" onClick={confirmExit}>
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Leave Call
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+    <div className={cn('dark relative isolate flex h-[100dvh] flex-col text-foreground', hasJoined ? 'bg-ink' : 'aurora-stage')}>
+      {!hasJoined && <Lights className="-z-10" />}
+      <header className="flex h-16 shrink-0 items-center gap-3 px-3 sm:px-6">
+        <Button variant="ghost" size="icon" onClick={handleExit} aria-label="Leave"><ArrowLeft /></Button>
+        <Logo className="max-sm:hidden" />
+        {hasJoined && <p className="min-w-0 truncate font-semibold sm:ml-3">{other}</p>}
+        {hasJoined && remainingTime !== null && (
+          <p
+            role="timer"
+            className={cn('ml-auto flex items-center gap-2 rounded-full px-3.5 py-1.5 font-semibold tabular-nums',
+              remainingTime <= 60 ? 'animate-pulse bg-ruby-500 text-[#fff]' : remainingTime <= 180 ? 'bg-honey-400 text-[#1c1300]' : 'bg-muted')}
+          >
+            <Clock className="h-4 w-4" />{formatTime(remainingTime)}
+          </p>
+        )}
+      </header>
 
-      {/* Cancel Confirmation Dialog */}
-      <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-red-600">
-              <PhoneOff className="h-5 w-5" />
-              Cancel Consultation?
-            </DialogTitle>
-            <DialogDescription>
-              Are you sure you want to cancel this video consultation? This action cannot be undone 
-              and you may need to book a new appointment.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="flex gap-2 sm:gap-0">
-            <Button variant="outline" onClick={() => setShowCancelDialog(false)} disabled={isCancelling}>
-              Keep Appointment
-            </Button>
-            <Button variant="destructive" onClick={handleCancelConsultation} disabled={isCancelling}>
-              {isCancelling ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Cancelling...
-                </>
-              ) : (
-                <>
-                  <X className="h-4 w-4 mr-2" />
-                  Cancel Consultation
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Header */}
-      <div className="bg-slate-800/50 backdrop-blur-sm border-b border-slate-700 px-4 py-3">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2 sm:gap-4">
-            {/* Back/Exit Button */}
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-slate-300 hover:text-white hover:bg-slate-700"
-              onClick={handleExit}
-            >
-              <ArrowLeft className="h-4 w-4 mr-1 sm:mr-2" />
-              <span className="hidden sm:inline">Exit</span>
-            </Button>
-            
-            <Separator orientation="vertical" className="h-6 bg-slate-600 hidden sm:block" />
-            
-            <div className="flex items-center gap-2">
-              <Video className="h-5 w-5 sm:h-6 sm:w-6 text-primary" />
-              <span className="text-white font-semibold text-sm sm:text-lg hidden sm:inline">Video Consultation</span>
+      <main className="flex min-h-0 flex-1 gap-3 px-3 sm:px-6">
+        {!hasJoined && (
+          <section className="m-auto flex w-full max-w-lg flex-col items-center py-6 text-center">
+            <span className="relative flex">
+              {canJoin && <span aria-hidden="true" className="absolute inset-0 animate-ping rounded-[34%] bg-spark/20 [animation-duration:2.4s]" />}
+              <PersonAvatar name={other} className="relative h-32 w-32 text-4xl sm:h-40 sm:w-40" />
+            </span>
+            <h1 className="mt-8 text-4xl font-bold sm:text-5xl">{other}</h1>
+            <p className="mt-3 text-lg text-ink-foreground/85">{dayName(appointment.preferredDate)}, {to12h(appointment.preferredTime)}. Up to {session.maxDuration} minutes.</p>
+            <p className="mt-6 text-pretty">{canJoin ? 'The time starts when you enter. Your browser will ask for your camera and microphone.' : 'The call opens 5 minutes before the start.'}</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+              {canJoin
+                ? <Button variant="spark" size="lg" onClick={handleJoinCall} disabled={isJoining}><Video />{isJoining ? 'Joining' : 'Join the call'}</Button>
+                : <Button variant="spark" size="lg" onClick={fetchSession}>Check again</Button>}
+              <Button variant="ghost" size="lg" className="text-ink-foreground hover:bg-ink-foreground/10" onClick={handleCancelConsultation}>Cancel visit</Button>
             </div>
-            
-            <Separator orientation="vertical" className="h-6 bg-slate-600 hidden md:block" />
-            
-            <div className="hidden md:flex items-center gap-2">
-              <User className="h-4 w-4 text-slate-400" />
-              <span className="text-slate-300 text-sm">
-                {isDoctor 
-                  ? session.appointment.patientName 
-                  : `Dr. ${session.appointment.doctor.user.name}`}
-              </span>
-              <Badge variant="secondary" className="text-xs">
-                {session.appointment.doctor.specialization}
-              </Badge>
+          </section>
+        )}
+
+        {/* The video service draws into this box */}
+        <div ref={jitsiContainerRef} className={cn('min-w-0 flex-1 overflow-hidden rounded-panel bg-[#000]', !hasJoined && 'hidden')} />
+
+        {hasJoined && isChatOpen && (
+          <aside className="flex w-80 shrink-0 flex-col rounded-3xl border bg-card max-lg:fixed max-lg:inset-x-3 max-lg:bottom-24 max-lg:top-20 max-lg:z-10 max-lg:w-auto">
+            <div className="flex items-center justify-between border-b py-2 pl-5 pr-2"><h2 className="font-semibold">Messages</h2><Button variant="ghost" size="icon" onClick={() => setIsChatOpen(false)} aria-label="Close messages"><X /></Button></div>
+            <div className="flex-1 space-y-2.5 overflow-y-auto p-4" aria-live="polite">
+              {chatMessages.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">Useful for medicine names and links.</p>}
+              {chatMessages.map((message, index) => <ChatBubble key={index} mine={(message.sender === 'doctor') === isDoctor} name={message.senderName} text={message.message} at={message.timestamp} />)}
+              <div ref={chatEndRef} />
             </div>
-          </div>
-          
-          <div className="flex items-center gap-2 sm:gap-4">
-            {/* Timer */}
-            {hasJoined && remainingTime !== null && (
-              <div className={`flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-1.5 sm:py-2 rounded-full text-sm ${
-                remainingTime <= 60 
-                  ? 'bg-red-500/20 text-red-400 animate-pulse' 
-                  : remainingTime <= 180 
-                    ? 'bg-yellow-500/20 text-yellow-400'
-                    : 'bg-green-500/20 text-green-400'
-              }`}>
-                <Clock className="h-3 w-3 sm:h-4 sm:w-4" />
-                <span className="font-mono font-semibold">{formatTime(remainingTime)}</span>
-              </div>
-            )}
-            
-            {/* Status Badge */}
-            <Badge 
-              variant={session.status === 'in-progress' ? 'default' : 'secondary'}
-              className={`text-xs ${session.status === 'in-progress' ? 'bg-green-500' : ''}`}
-            >
-              {session.status === 'in-progress' ? 'Live' : session.status}
-            </Badge>
-          </div>
-        </div>
-      </div>
+            <form onSubmit={(e) => { e.preventDefault(); handleSendMessage(); }} className="flex gap-2 border-t p-3">
+              <Input value={chatMessage} onChange={(e) => setChatMessage(e.target.value)} aria-label="Message" placeholder="Write a message" />
+              <Button type="submit" size="icon" className="h-12 w-12 shrink-0" disabled={!chatMessage.trim()} aria-label="Send"><Send /></Button>
+            </form>
+          </aside>
+        )}
+      </main>
 
-      {/* Main Content */}
-      <div className="max-w-7xl mx-auto p-2 sm:p-4">
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 h-[calc(100vh-100px)] sm:h-[calc(100vh-140px)]">
-          {/* Video Area */}
-          <div className={`${isChatOpen ? 'lg:col-span-3' : 'lg:col-span-4'} flex flex-col`}>
-            {/* Pre-join Screen */}
-            {!hasJoined && (
-              <Card className="flex-1 flex flex-col items-center justify-center bg-slate-800/50 border-slate-700 relative overflow-hidden">
-                {/* Background Pattern */}
-                <div className="absolute inset-0 opacity-5">
-                  <div className="absolute inset-0" style={{
-                    backgroundImage: 'radial-gradient(circle at 2px 2px, white 1px, transparent 0)',
-                    backgroundSize: '40px 40px'
-                  }} />
-                </div>
-                
-                <CardContent className="text-center py-8 sm:py-12 px-4 relative z-10 w-full max-w-lg">
-                  {/* Video Icon Animation */}
-                  <div className="relative mx-auto mb-6">
-                    <div className="w-24 h-24 sm:w-32 sm:h-32 bg-gradient-to-br from-primary to-cyan-500 rounded-full flex items-center justify-center mx-auto shadow-2xl shadow-primary/30">
-                      <Video className="h-12 w-12 sm:h-16 sm:w-16 text-white" />
-                    </div>
-                    <div className="absolute -bottom-1 -right-1 w-8 h-8 bg-green-500 rounded-full flex items-center justify-center border-4 border-slate-800">
-                      <Shield className="h-4 w-4 text-white" />
-                    </div>
-                  </div>
-                  
-                  {/* Doctor/Patient Info */}
-                  <h2 className="text-xl sm:text-2xl font-bold text-white mb-2">
-                    {isDoctor ? 'Patient' : 'Doctor'}: {isDoctor 
-                      ? session.appointment.patientName 
-                      : `Dr. ${session.appointment.doctor.user.name}`}
-                  </h2>
-                  <Badge className="mb-3 bg-primary/20 text-primary border-0">
-                    {session.appointment.doctor.specialization}
-                  </Badge>
-                  
-                  {/* Schedule Info */}
-                  <div className="flex items-center justify-center gap-4 text-slate-400 text-sm mb-6">
-                    <div className="flex items-center gap-1.5">
-                      <Calendar className="h-4 w-4" />
-                      <span>{session.appointment.preferredDate}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Clock className="h-4 w-4" />
-                      <span>{session.appointment.preferredTime}</span>
-                    </div>
-                  </div>
-                  
-                  {!canJoin ? (
-                    <div className="space-y-4">
-                      <Alert className="max-w-md mx-auto bg-yellow-500/10 border-yellow-500/30 text-yellow-200">
-                        <Clock className="h-4 w-4 text-yellow-400" />
-                        <AlertDescription className="text-yellow-200">
-                          The consultation window is not active yet. You can join 5 minutes before the scheduled time.
-                        </AlertDescription>
-                      </Alert>
-                      
-                      {/* Action Buttons for waiting state */}
-                      <div className="flex flex-col sm:flex-row gap-3 justify-center pt-4">
-                        <Button 
-                          variant="outline" 
-                          onClick={() => navigate(-1)}
-                          className="border-slate-600 text-slate-300 hover:bg-slate-700"
-                        >
-                          <ArrowLeft className="h-4 w-4 mr-2" />
-                          Go Back
-                        </Button>
-                        <Button 
-                          variant="destructive"
-                          onClick={() => setShowCancelDialog(true)}
-                        >
-                          <X className="h-4 w-4 mr-2" />
-                          Cancel Appointment
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {/* Session Info */}
-                      <div className="flex flex-wrap items-center justify-center gap-3 text-xs sm:text-sm text-slate-300">
-                        <div className="flex items-center gap-1.5 bg-slate-700/50 px-3 py-1.5 rounded-full">
-                          <Clock className="h-3.5 w-3.5 text-primary" />
-                          <span>{session.maxDuration} min session</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 bg-slate-700/50 px-3 py-1.5 rounded-full">
-                          <Shield className="h-3.5 w-3.5 text-green-400" />
-                          <span>Secure & Private</span>
-                        </div>
-                      </div>
-                      
-                      {/* Alert */}
-                      <Alert className="max-w-md mx-auto bg-green-500/10 border-green-500/30 text-green-200">
-                        <CheckCircle className="h-4 w-4 text-green-400" />
-                        <AlertDescription className="text-green-200">
-                          Ready to join! The timer will start when you enter the call.
-                        </AlertDescription>
-                      </Alert>
-                      {/* Action Buttons */}
-                      <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
-                        <Button 
-                          size="lg" 
-                          onClick={handleJoinCall}
-                          disabled={isJoining}
-                          className="px-6 sm:px-8 py-5 sm:py-6 text-base sm:text-lg bg-green-600 hover:bg-green-700 shadow-lg shadow-green-500/30"
-                        >
-                          {isJoining ? (
-                            <>
-                              <Loader2 className="h-5 w-5 mr-2 animate-spin" />
-                              Joining...
-                            </>
-                          ) : (
-                            <>
-                              <Video className="h-5 w-5 mr-2" />
-                              Join Video Call
-                            </>
-                          )}
-                        </Button>
-                      </div>
-                      
-                      {/* Secondary Actions */}
-                      <div className="flex justify-center gap-4 pt-2 text-sm">
-                        <button 
-                          onClick={() => navigate(-1)}
-                          className="text-slate-400 hover:text-white transition-colors flex items-center gap-1"
-                        >
-                          <ArrowLeft className="h-3.5 w-3.5" />
-                          Go Back
-                        </button>
-                        <span className="text-slate-600">|</span>
-                        <button 
-                          onClick={() => setShowCancelDialog(true)}
-                          className="text-red-400 hover:text-red-300 transition-colors flex items-center gap-1"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Jitsi Container */}
-            <div 
-              ref={jitsiContainerRef}
-              className={`flex-1 rounded-lg overflow-hidden bg-black ${!hasJoined ? 'hidden' : ''}`}
-              style={{ minHeight: '300px' }}
-            />
-
-            {/* Controls */}
-            {hasJoined && (
-              <div className="mt-3 sm:mt-4 flex items-center justify-center gap-2 sm:gap-4 flex-wrap">
-                <Button
-                  variant={isMuted ? 'destructive' : 'secondary'}
-                  size="lg"
-                  className="rounded-full h-12 w-12 sm:h-14 sm:w-14"
-                  onClick={toggleMute}
-                  title={isMuted ? 'Unmute' : 'Mute'}
-                >
-                  {isMuted ? <MicOff className="h-5 w-5 sm:h-6 sm:w-6" /> : <Mic className="h-5 w-5 sm:h-6 sm:w-6" />}
-                </Button>
-                
-                <Button
-                  variant={isVideoOff ? 'destructive' : 'secondary'}
-                  size="lg"
-                  className="rounded-full h-12 w-12 sm:h-14 sm:w-14"
-                  onClick={toggleVideo}
-                  title={isVideoOff ? 'Turn on camera' : 'Turn off camera'}
-                >
-                  {isVideoOff ? <VideoOff className="h-5 w-5 sm:h-6 sm:w-6" /> : <Video className="h-5 w-5 sm:h-6 sm:w-6" />}
-                </Button>
-                
-                <Button
-                  variant={isScreenSharing ? 'default' : 'secondary'}
-                  size="lg"
-                  className="rounded-full h-12 w-12 sm:h-14 sm:w-14 hidden sm:flex"
-                  onClick={toggleScreenShare}
-                  title="Share screen"
-                >
-                  <Monitor className="h-5 w-5 sm:h-6 sm:w-6" />
-                </Button>
-                
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  className="rounded-full h-12 w-12 sm:h-14 sm:w-14 relative"
-                  onClick={() => setIsChatOpen(!isChatOpen)}
-                  title="Chat"
-                >
-                  <MessageSquare className="h-5 w-5 sm:h-6 sm:w-6" />
-                  {chatMessages.length > 0 && (
-                    <span className="absolute -top-1 -right-1 h-4 w-4 bg-primary rounded-full text-[10px] text-white flex items-center justify-center">
-                      {chatMessages.length}
-                    </span>
-                  )}
-                </Button>
-                
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  className="rounded-full h-12 w-12 sm:h-14 sm:w-14 hidden sm:flex"
-                  onClick={toggleFullscreen}
-                  title="Fullscreen"
-                >
-                  {isFullscreen ? <Minimize2 className="h-5 w-5 sm:h-6 sm:w-6" /> : <Maximize2 className="h-5 w-5 sm:h-6 sm:w-6" />}
-                </Button>
-                
-                <Button
-                  variant="destructive"
-                  size="lg"
-                  className="rounded-full h-12 w-12 sm:h-14 sm:w-14 shadow-lg shadow-red-500/30"
-                  onClick={() => handleEndCall(false)}
-                  title="End call"
-                >
-                  <Phone className="h-5 w-5 sm:h-6 sm:w-6 rotate-[135deg]" />
-                </Button>
-              </div>
-            )}
-          </div>
-
-          {/* Chat Panel */}
-          {isChatOpen && (
-            <Card className="lg:col-span-1 flex flex-col bg-slate-800/50 border-slate-700 max-h-[50vh] lg:max-h-none">
-              <CardHeader className="py-3 px-4 border-b border-slate-700">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-base text-white flex items-center gap-2">
-                    <MessageSquare className="h-4 w-4" />
-                    Chat
-                  </CardTitle>
-                  <Button 
-                    variant="ghost" 
-                    size="sm"
-                    className="h-8 w-8 p-0 text-slate-400 hover:text-white"
-                    onClick={() => setIsChatOpen(false)}
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-              </CardHeader>
-              
-              <ScrollArea className="flex-1 p-4" ref={chatScrollRef}>
-                {chatMessages.length === 0 ? (
-                  <div className="text-center text-slate-500 py-8">
-                    <MessageSquare className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                    <p className="text-sm">No messages yet</p>
-                    <p className="text-xs">Send a message to start the conversation</p>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {chatMessages.map((msg, idx) => (
-                      <div
-                        key={idx}
-                        className={`flex flex-col ${
-                          (msg.sender === 'doctor' && isDoctor) || 
-                          (msg.sender === 'patient' && !isDoctor)
-                            ? 'items-end'
-                            : 'items-start'
-                        }`}
-                      >
-                        <span className="text-xs text-slate-500 mb-1">
-                          {msg.senderName} • {formatTimestamp(msg.timestamp)}
-                        </span>
-                        <div
-                          className={`max-w-[85%] px-3 py-2 rounded-lg text-sm ${
-                            (msg.sender === 'doctor' && isDoctor) || 
-                            (msg.sender === 'patient' && !isDoctor)
-                              ? 'bg-primary text-white'
-                              : 'bg-slate-700 text-slate-200'
-                          }`}
-                        >
-                          {msg.message}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </ScrollArea>
-              
-              <div className="p-3 border-t border-slate-700">
-                <form 
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    handleSendMessage();
-                  }}
-                  className="flex gap-2"
-                >
-                  <Input
-                    placeholder="Type a message..."
-                    value={chatMessage}
-                    onChange={(e) => setChatMessage(e.target.value)}
-                    className="flex-1 bg-slate-700 border-slate-600 text-white placeholder:text-slate-400"
-                  />
-                  <Button 
-                    type="submit" 
-                    size="icon"
-                    disabled={!chatMessage.trim()}
-                  >
-                    <Send className="h-4 w-4" />
-                  </Button>
-                </form>
-              </div>
-            </Card>
-          )}
-        </div>
-      </div>
+      {hasJoined ? (
+        <footer className="flex shrink-0 items-center justify-center gap-2 p-4 sm:gap-3">
+          <Control icon={isMuted ? MicOff : Mic} label={isMuted ? 'Turn microphone on' : 'Turn microphone off'} off={isMuted} onClick={toggleMute} />
+          <Control icon={isVideoOff ? VideoOff : Video} label={isVideoOff ? 'Turn camera on' : 'Turn camera off'} off={isVideoOff} onClick={toggleVideo} />
+          <Control icon={Monitor} label={isScreenSharing ? 'Stop sharing screen' : 'Share screen'} on={isScreenSharing} onClick={toggleScreenShare} className="max-sm:hidden" />
+          <Control icon={MessageSquare} label="Messages" on={isChatOpen} onClick={() => setIsChatOpen(!isChatOpen)} />
+          <Control icon={isFullscreen ? Minimize2 : Maximize2} label="Full screen" on={isFullscreen} onClick={toggleFullscreen} className="max-sm:hidden" />
+          <Button variant="destructive" className="ml-2 h-[3.25rem] px-6" onClick={finishVisit}><PhoneOff />End visit</Button>
+        </footer>
+      ) : <div className="h-6" />}
     </div>
   );
 };
+
+const Control: React.FC<{ icon: IconType; label: string; on?: boolean; off?: boolean; onClick: () => void; className?: string }> = ({ icon: Icon, label, on, off, onClick, className }) => (
+  <button
+    type="button" onClick={onClick} aria-label={label} title={label}
+    className={cn('flex h-[3.25rem] w-[3.25rem] items-center justify-center rounded-tile transition-colors', on ? 'bg-spark text-spark-foreground' : off ? 'bg-foreground text-background' : 'bg-muted hover:bg-accent', className)}
+  >
+    <Icon className="h-6 w-6" />
+  </button>
+);
 
 export default VideoConsultationRoom;

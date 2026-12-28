@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { apiFetch } from '@/lib/api';
+import { clearSession, getSavedUser, saveToken, saveUser } from '@/lib/session';
 
 interface User {
   id: string;
@@ -28,6 +29,8 @@ interface AuthContextType {
   login: (email: string, password: string, role: 'patient' | 'doctor' | 'admin') => Promise<User>;
   signup: (userData: Partial<User> & { password: string }) => Promise<void>;
   loginWithGoogle: (idToken: string, role: 'patient' | 'doctor') => Promise<User>;
+  /** Forget the session without leaving the page */
+  endSession: () => void;
   logout: () => void;
   updateUser: (userData: Partial<User>) => void;
   isLoading: boolean;
@@ -49,17 +52,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     // Check for existing session (tab-specific)
-    const savedUser = sessionStorage.getItem('careai_user');
-    if (savedUser) {
-      setUser(JSON.parse(savedUser));
-    }
+    setUser(getSavedUser());
     setIsLoading(false);
   }, []);
 
   /** Save the token + user for this browser tab and update the app state */
   const startSession = (token: string, sessionUser: User) => {
-    sessionStorage.setItem('careai_token', token);
-    sessionStorage.setItem('careai_user', JSON.stringify(sessionUser));
+    saveToken(token);
+    saveUser(sessionUser);
     setUser(sessionUser);
     return sessionUser;
   };
@@ -101,15 +101,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       body: JSON.stringify({ role }),
     });
 
-  const logout = () => {
-    // Forget the last open AI chat sessions
-    localStorage.removeItem('careai_current_session_id');
-    localStorage.removeItem('careai_doctor_session_id');
-    
+  const endSession = () => {
+    clearSession();
     setUser(null);
-    sessionStorage.removeItem('careai_user');
-    sessionStorage.removeItem('careai_token');
-    // Navigate to home page after logout
+  };
+
+  const logout = () => {
+    endSession();
     window.location.href = '/';
   };
 
@@ -117,7 +115,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (user) {
       const updatedUser = { ...user, ...userData };
       setUser(updatedUser);
-      sessionStorage.setItem('careai_user', JSON.stringify(updatedUser));
+      saveUser(updatedUser);
     }
   };
 
@@ -127,6 +125,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       login,
       signup,
       loginWithGoogle,
+      endSession,
       logout,
       updateUser,
       isLoading

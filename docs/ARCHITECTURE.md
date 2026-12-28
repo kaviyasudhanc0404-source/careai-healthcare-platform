@@ -1,4 +1,4 @@
-CAREAI SOLUTION ARCHITECTURE
+NALVIA SOLUTION ARCHITECTURE
 =============================
 
 1. KEY AI METHODS AND TECHNOLOGIES USED
@@ -433,13 +433,13 @@ HOW TO RUN THE APPLICATION
 
 QUICK START:
   1. Copy model file to ml-service/models/
-  2. Run: .\start-services.ps1
+  2. Run: .\careai_backend\scripts\start-services.ps1
   3. Open: http://localhost:8080
 
 MANUAL START:
   • ML Service: cd careai_ml && fastapi dev main.py --port 5000
   • Backend: cd backend && npm run dev
-  • Frontend: cd CARE_AI && npm run dev
+  • Frontend: cd careai_frontend && npm run dev
 
 =================================================================
 

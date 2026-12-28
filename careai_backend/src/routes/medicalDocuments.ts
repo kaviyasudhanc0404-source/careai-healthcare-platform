@@ -5,12 +5,13 @@ import { singleFileUpload } from '../middleware/upload.js';
 import { PatientMedicalHistory } from '../models/PatientMedicalHistory.js';
 import { env, mlServiceHeaders } from '../config/env.js';
 import {
-  buildReportKey,
+  buildFileKey,
   deleteFile,
   getSignedFileUrl,
   isB2Configured,
   uploadFile,
 } from '../lib/b2Storage.js';
+import { deleteReportText } from '../lib/vectorStore.js';
 
 const router = express.Router();
 
@@ -108,7 +109,7 @@ router.post('/upload', requireAuth, handleFileUpload, async (req: AuthRequest, r
       if (!isB2Configured()) {
         return res.status(503).json({ message: 'File storage is not configured' });
       }
-      fileKey = buildReportKey(userId, documentId.toString(), file.mimetype);
+      fileKey = buildFileKey(userId, 'medical-reports', documentId.toString(), file.mimetype);
       await uploadFile(fileKey, file.buffer, file.mimetype, fileName);
       uploadedKey = fileKey;
     }
@@ -317,15 +318,7 @@ router.delete('/:documentId', requireAuth, async (req: AuthRequest, res: Respons
 
     // Delete from the vector database
     try {
-      const mlResponse = await fetch(`${env.mlServiceUrl}/delete-document`, {
-        method: 'POST',
-        headers: mlServiceHeaders(),
-        body: JSON.stringify({ userId, documentId }),
-      });
-
-      if (!mlResponse.ok) {
-        console.error('Failed to delete from vector DB:', await mlResponse.text());
-      }
+      await deleteReportText(userId, documentId);
     } catch (vectorError) {
       console.error('Failed to delete from vector DB:', vectorError);
     }

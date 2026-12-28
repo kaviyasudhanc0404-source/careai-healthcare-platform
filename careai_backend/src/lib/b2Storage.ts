@@ -4,6 +4,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
+  ListObjectVersionsCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { env } from '../config/env.js';
@@ -46,12 +47,15 @@ const EXTENSIONS: Record<string, string> = {
   'image/png': 'png',
   'image/webp': 'webp',
   'application/pdf': 'pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'text/plain': 'txt',
 };
 
-/** users/<userId>/medical-reports/<documentId>.<ext> */
-export function buildReportKey(userId: string, documentId: string, mimeType: string): string {
-  const ext = EXTENSIONS[mimeType] || 'bin';
-  return `users/${userId}/medical-reports/${documentId}.${ext}`;
+const userFolder = (userId: string) => `users/${userId}/`;
+
+/** users/<userId>/medical-reports/<id>.<ext>, or users/<userId>/chat/<id>.<ext> for files sent to Nalan */
+export function buildFileKey(userId: string, folder: 'medical-reports' | 'chat', id: string, mimeType: string): string {
+  return `${userFolder(userId)}${folder}/${id}.${EXTENSIONS[mimeType] || 'bin'}`;
 }
 
 export async function uploadFile(key: string, body: Buffer, mimeType: string, originalName: string) {
@@ -79,9 +83,24 @@ export async function getSignedFileUrl(key: string, fileName: string, expiresInS
   );
 }
 
-export async function deleteFile(key: string) {
-  await getClient().send(new DeleteObjectCommand({ Bucket: env.b2.bucketName, Key: key }));
+/**
+ * Delete everything whose name starts with `prefix`, for good. Backblaze keeps old versions and
+ * only hides a file on a plain delete, so every version has to be deleted by its id.
+ */
+async function deleteForGood(prefix: string): Promise<void> {
+  const Bucket = env.b2.bucketName;
+  for (;;) {
+    // Always the first page: what it listed is gone on the next round
+    const page = await getClient().send(new ListObjectVersionsCommand({ Bucket, Prefix: prefix, MaxKeys: 50 }));
+    const versions = [...(page.Versions ?? []), ...(page.DeleteMarkers ?? [])];
+    if (versions.length === 0) return;
+    await Promise.all(versions.map(({ Key, VersionId }) => getClient().send(new DeleteObjectCommand({ Bucket, Key, VersionId }))));
+  }
 }
+
+export const deleteFile = (key: string) => deleteForGood(key);
+/** Every file of one user */
+export const deleteUserFiles = (userId: string) => deleteForGood(userFolder(userId));
 
 /** Used at startup to confirm the credentials + bucket are correct */
 export async function checkB2Connection(): Promise<boolean> {

@@ -1,8 +1,8 @@
 import { Doctor } from '../models/Doctor.js';
-import { User } from '../models/User.js';
-import { Appointment } from '../models/Appointment.js';
+import { IUser } from '../models/User.js';
 import { Notification } from '../models/Notification.js';
 import { getSettings } from '../services/settingsService.js';
+import { deleteAccount } from '../services/accountService.js';
 import { notifyUsers } from '../services/notificationService.js';
 
 const WARNING_TITLE = 'Complete Your Profile - Account Will Be Deleted Soon!';
@@ -38,7 +38,7 @@ export async function autoDeleteIncompleteDoctors() {
         { availability: { $exists: false } }
       ],
       isApproved: false
-    }).populate('user', '_id email name');
+    }).populate<{ user: IUser | null }>('user');
 
     console.log(`[Auto-Delete Job] Found ${incompleteDoctors.length} incomplete doctor accounts to delete`);
     
@@ -54,46 +54,11 @@ export async function autoDeleteIncompleteDoctors() {
 
     for (const doctor of incompleteDoctors) {
       try {
-        const userId = doctor.user as any;
-        const userEmail = userId?.email || 'unknown';
-        const userName = userId?.name || 'Unknown';
-        const doctorId = (doctor._id as any).toString();
-        
-        console.log(`[Auto-Delete Job] Deleting incomplete doctor account: ${userName} (${userEmail})`);
-        console.log(`[Auto-Delete Job] - Profile completed: ${doctor.profileCompleted}`);
-        console.log(`[Auto-Delete Job] - Availability set: ${doctor.availability?.length || 0} days`);
-        console.log(`[Auto-Delete Job] - Admin approved: ${doctor.isApproved}`);
-        console.log(`[Auto-Delete Job] - Account age: ${Math.ceil((Date.now() - new Date(doctor.createdAt).getTime()) / (1000 * 60 * 60 * 24))} days`);
-
-        // Delete related data first to maintain referential integrity
-        // 1. Delete any appointments (though incomplete profiles shouldn't have any)
-        const deletedAppointments = await Appointment.deleteMany({ doctor: doctor._id });
-        if (deletedAppointments.deletedCount > 0) {
-          console.log(`[Auto-Delete Job] - Deleted ${deletedAppointments.deletedCount} appointments`);
-        }
-        
-        // 2. Delete notifications related to this doctor
-        const deletedNotifications = await Notification.deleteMany({ 
-          $or: [
-            // sent only to this doctor
-            { targetAudience: 'individual', specificUsers: { $size: 1, $all: [userId._id] } },
-            // admin alerts about this doctor's registration
-            { 'metadata.doctorId': String(doctorId) }
-          ]
-        });
-        if (deletedNotifications.deletedCount > 0) {
-          console.log(`[Auto-Delete Job] - Deleted ${deletedNotifications.deletedCount} notifications`);
-        }
-
-        // 3. Delete the doctor record
-        await Doctor.findByIdAndDelete(doctor._id);
-        
-        // 4. Delete the user account
-        await User.findByIdAndDelete(userId._id);
-        
+        // A profile without its account has nothing else to clean up
+        if (doctor.user) await deleteAccount(doctor.user);
+        else await Doctor.deleteOne({ _id: doctor._id });
         deletionResults.deleted++;
-        console.log(`[Auto-Delete Job] Successfully deleted account for ${userEmail}`);
-        
+        console.log(`[Auto-Delete Job] Deleted incomplete doctor account ${doctor._id}`);
       } catch (error: any) {
         const errorMsg = error.message || 'Unknown error';
         console.error(`[Auto-Delete Job] Error deleting doctor ${(doctor._id as any).toString()}:`, errorMsg);

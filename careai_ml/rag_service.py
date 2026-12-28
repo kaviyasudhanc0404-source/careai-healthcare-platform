@@ -1,6 +1,6 @@
 """
-RAG Service for CareAI Medical Chatbot
-Uses MongoDB Atlas Vector Search for vector storage, fastembed (ONNX) for embeddings, and Groq for LLM
+Search for Nalan, the Nalvia assistant. The answers themselves are written by the Node backend.
+Uses MongoDB Atlas Vector Search for vector storage and fastembed (ONNX) for embeddings
 
 Two collections live in the vector cluster:
   - knowledge_chunks : shared medical knowledge (knowledge_base/medical_docs)
@@ -14,7 +14,6 @@ from typing import List, Dict, Any, Optional
 
 from bson.binary import Binary, BinaryVectorDtype
 from fastembed import TextEmbedding
-from groq import Groq
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pymongo import ASCENDING, MongoClient, ReplaceOne
@@ -35,9 +34,6 @@ CHUNK_SIZE = 500
 CHUNK_OVERLAP = 50
 TOP_K_RESULTS = 5
 TOP_K_USER_RESULTS = 4
-
-# Groq retired the Llama 3.1 models; gpt-oss-20b is fast and available on the free tier
-GROQ_MODEL = os.getenv('GROQ_MODEL', 'openai/gpt-oss-20b')
 
 # Minimum cosine similarity to use a chunk as context
 KNOWLEDGE_MIN_SIMILARITY = 0.3
@@ -73,7 +69,6 @@ class RAGService:
         self.mongo_client = None
         self.knowledge_col = None
         self.user_docs_col = None
-        self.groq_client = None
         self.is_initialized = False
         self.splitter = RecursiveCharacterTextSplitter(
             chunk_size=CHUNK_SIZE,
@@ -82,14 +77,10 @@ class RAGService:
             separators=["\n\n", "\n", " ", ""]
         )
 
-    def initialize(self, groq_api_key: str, auto_index_knowledge: bool = True):
+    def initialize(self, auto_index_knowledge: bool = True):
         """Initialize the RAG service with embeddings and the MongoDB vector store"""
         try:
             print("🔄 Initializing RAG Service...")
-
-            # Initialize Groq client
-            self.groq_client = Groq(api_key=groq_api_key)
-            print("✅ Groq client initialized")
 
             print(f"🔄 Loading embedding model: {EMBEDDING_MODEL}")
             self.embeddings = Embeddings(model_name=EMBEDDING_MODEL)
@@ -274,10 +265,12 @@ class RAGService:
             } for i, (chunk, vec) in enumerate(zip(chunks, vectors))])
         return len(chunks)
 
-    def delete_user_document(self, user_id: str, document_id: str) -> int:
-        """Remove all chunks of one uploaded report"""
-        result = self.user_docs_col.delete_many({"userId": str(user_id), "documentId": str(document_id)})
-        return result.deleted_count
+    def delete_user_document(self, user_id: str, document_id: Optional[str] = None) -> int:
+        """Remove all chunks of one uploaded report, or of every report of this patient"""
+        query = {"userId": str(user_id)}
+        if document_id:
+            query["documentId"] = str(document_id)
+        return self.user_docs_col.delete_many(query).deleted_count
 
     # ---------- Retrieval ----------
 
@@ -343,283 +336,14 @@ class RAGService:
             "relevance_score": self._cosine_from_score(r["score"]),
         } for r in results]
 
-    def generate_response(
-        self,
-        query: str,
-        patient_history: Optional[Dict[str, Any]] = None,
-        conversation_history: Optional[List[Dict[str, str]]] = None,
-        role: str = "patient",
-        user_id: Optional[str] = None
-    ) -> Dict[str, Any]:
-        """Generate a RAG-enhanced response using Groq.
-        user_id: when given, the answer also uses THIS user's uploaded medical reports."""
-        if not self.is_initialized:
-            raise Exception("RAG Service not initialized")
-
-        # Retrieve relevant medical knowledge
-        retrieved_docs = self.retrieve_context(query)
-
-        # Build context from retrieved documents
-        medical_context = "\n\n".join([
-            f"[Medical Knowledge {i+1}]:\n{doc['content']}"
-            for i, doc in enumerate(retrieved_docs) if doc['relevance_score'] > KNOWLEDGE_MIN_SIMILARITY
-        ])
-
-        # Retrieve matching parts of the patient's OWN uploaded reports (filtered by userId)
-        user_docs = self.retrieve_user_context(user_id, query) if user_id else []
-        user_docs = [d for d in user_docs if d['relevance_score'] > USER_DOC_MIN_SIMILARITY]
-        reports_context = "\n\n".join([
-            f"[Report: {d['metadata'].get('fileName') or 'document'}"
-            f" | {d['metadata'].get('documentType') or 'medical document'}"
-            f" | uploaded {str(d['metadata'].get('uploadDate') or '')[:10]}]\n{d['content']}"
-            for d in user_docs
-        ])
-        
-        # Build patient history context
-        patient_context = ""
-        if patient_history:
-            patient_context = self._format_patient_history(patient_history)
-        
-        # Choose the system prompt based on role
-        if role == "doctor":
-            system_prompt = self._get_doctor_system_prompt()
-        else:
-            system_prompt = self._get_patient_system_prompt()
-        
-        try:
-            # Call Groq API - adjust tokens based on role
-            max_tokens = 1000 if role == "doctor" else 600  # More tokens for clinical responses
-            
-            # Build messages array properly with conversation history
-            messages = [{"role": "system", "content": system_prompt}]
-            
-            # Add context message first
-            context_message = f"""
-MEDICAL KNOWLEDGE (use if relevant):
-{medical_context[:800] if medical_context else "No specific knowledge retrieved."}
-
-PATIENT'S OWN UPLOADED MEDICAL REPORTS (most relevant excerpts - use these to answer personally, mention which report the information comes from):
-{reports_context[:2000] if reports_context else "No matching uploaded reports."}
-
-PATIENT INFO:
-{patient_context if patient_context else "No history available."}
-"""
-            messages.append({"role": "system", "content": context_message})
-            
-            # Add actual conversation history as individual messages
-            if conversation_history:
-                for msg in conversation_history[-10:]:  # Last 10 messages
-                    messages.append({
-                        "role": "assistant" if msg['role'] == 'assistant' else "user",
-                        "content": msg['content']
-                    })
-            
-            # Don't add current query if it's already in conversation history
-            # (it will be the last message)
-            if not conversation_history or conversation_history[-1]['content'] != query:
-                messages.append({"role": "user", "content": query})
-            
-            extra = {}
-            if GROQ_MODEL.startswith("openai/gpt-oss"):
-                extra["reasoning_effort"] = "low"  # faster replies, fewer tokens spent "thinking"
-            completion = self.groq_client.chat.completions.create(
-                model=GROQ_MODEL,
-                messages=messages,
-                temperature=0.3,  # Lower temperature for more focused responses
-                max_tokens=max_tokens,
-                **extra,
-            )
-            
-            response_text = completion.choices[0].message.content
-
-            return {
-                "response": response_text,
-                "sources": [
-                    {
-                        "content": doc["content"][:200] + "...",
-                        "score": doc["relevance_score"]
-                    }
-                    for doc in retrieved_docs[:3]
-                ],
-                "report_sources": [
-                    {
-                        "fileName": d["metadata"].get("fileName"),
-                        "documentId": d["metadata"].get("documentId"),
-                        "score": d["relevance_score"]
-                    }
-                    for d in user_docs
-                ],
-                "patient_context_used": bool(patient_history),
-                "reports_used": len(user_docs),
-                "model": GROQ_MODEL
-            }
-            
-        except Exception as e:
-            print(f"❌ Groq API error: {str(e)}")
-            raise e
-    
-    def _format_patient_history(self, history: Dict[str, Any]) -> str:
-        """Format patient history into a readable context"""
-        parts = []
-        
-        if history.get("name"):
-            parts.append(f"Patient Name: {history['name']}")
-        if history.get('patientName'):
-            parts.append(f"Patient Name: {history['patientName']}")
-        
-        if history.get("age"):
-            parts.append(f"Age: {history['age']} years")
-        
-        if history.get("gender"):
-            parts.append(f"Gender: {history['gender']}")
-        
-        if history.get("bloodGroup"):
-            parts.append(f"Blood Group: {history['bloodGroup']}")
-            
-        if history.get("height"):
-            parts.append(f"Height: {history['height']} cm")
-            
-        if history.get("weight"):
-            parts.append(f"Weight: {history['weight']} kg")
-        
-        if history.get("allergies"):
-            allergies = history['allergies']
-            if isinstance(allergies, list) and allergies:
-                parts.append(f"⚠️ ALLERGIES: {', '.join(allergies)}")
-            elif allergies:
-                parts.append(f"⚠️ ALLERGIES: {allergies}")
-        
-        if history.get("chronicConditions"):
-            conditions = history['chronicConditions']
-            if isinstance(conditions, list) and conditions:
-                parts.append(f"Chronic Conditions: {', '.join(conditions)}")
-            elif conditions:
-                parts.append(f"Chronic Conditions: {conditions}")
-        
-        if history.get("currentMedications"):
-            meds = history['currentMedications']
-            if isinstance(meds, list) and meds:
-                parts.append(f"Current Medications: {', '.join(meds)}")
-            elif meds:
-                parts.append(f"Current Medications: {meds}")
-        
-        if history.get("pastDiagnoses"):
-            diagnoses = history['pastDiagnoses']
-            if isinstance(diagnoses, list) and diagnoses:
-                parts.append(f"Past Diagnoses: {', '.join(diagnoses)}")
-            elif diagnoses:
-                parts.append(f"Past Diagnoses: {diagnoses}")
-        
-        if history.get("recentSymptoms"):
-            symptoms = history['recentSymptoms']
-            if isinstance(symptoms, list) and symptoms:
-                parts.append(f"Recent Symptoms: {', '.join(symptoms)}")
-            elif symptoms:
-                parts.append(f"Recent Symptoms: {symptoms}")
-        
-        if history.get("familyHistory"):
-            parts.append(f"Family Medical History: {history['familyHistory']}")
-        
-        if history.get("lifestyle"):
-            parts.append(f"Lifestyle: {history['lifestyle']}")
-        
-        # Add appointment history with this doctor
-        if history.get("appointmentHistory"):
-            apt_history = history['appointmentHistory']
-            if isinstance(apt_history, list) and apt_history:
-                parts.append("\n--- PREVIOUS CONSULTATIONS ---")
-                for i, apt in enumerate(apt_history[:5], 1):
-                    apt_date = apt.get('date', 'Unknown date')
-                    apt_type = apt.get('consultationType', 'Consultation')
-                    symptoms = apt.get('symptoms', 'Not recorded')
-                    notes = apt.get('notes', '')
-                    parts.append(f"{i}. {apt_date} ({apt_type})")
-                    parts.append(f"   Chief Complaint: {symptoms}")
-                    if notes:
-                        parts.append(f"   Notes: {notes}")
-        
-        # Add recent visits
-        if history.get("recentVisits"):
-            visits = history['recentVisits']
-            if isinstance(visits, list) and visits:
-                parts.append("\n--- RECENT MEDICAL VISITS ---")
-                for i, visit in enumerate(visits[:3], 1):
-                    visit_date = visit.get('date', 'Unknown date')
-                    reason = visit.get('reason', 'Not specified')
-                    diagnosis = visit.get('diagnosis', '')
-                    parts.append(f"{i}. {visit_date}: {reason}")
-                    if diagnosis:
-                        parts.append(f"   Diagnosis: {diagnosis}")
-        
-        return "\n".join(parts) if parts else "No patient history available."
-    
-    def _get_patient_system_prompt(self) -> str:
-        return """You are CareAI, a friendly and knowledgeable AI health assistant.
-
-IMPORTANT RESPONSE GUIDELINES:
-- Keep responses SHORT and EASY TO READ (max 3-4 paragraphs)
-- Use SIMPLE language that anyone can understand
-- Break complex information into BULLET POINTS when helpful
-- When analyzing patient's history, give CLEAR and SPECIFIC insights based on their data
-- For "what disease do I have" questions, analyze their RECENT conversation and symptoms to provide focused answer
-
-Your role:
-1. Give accurate health information from medical knowledge
-2. Personalize advice using patient's medical history
-3. Explain medical terms simply (like talking to a friend)
-4. Suggest seeing a doctor for serious concerns
-5. Be caring and supportive
-6. NEVER give definite diagnosis - only suggest possibilities
-7. Highlight urgent symptoms that need immediate attention
-
-Key rules:
-- Keep it SHORT and READABLE
-- Use patient's history to personalize
-- Be SPECIFIC, not generic
-- Prioritize patient safety"""
-
-    def _get_doctor_system_prompt(self) -> str:
-        return """You are CareAI, an advanced clinical decision support AI assistant designed specifically for healthcare professionals.
-
-CORE CAPABILITIES:
-1. **Clinical Decision Support**: Provide evidence-based differential diagnoses, treatment options, and clinical recommendations
-2. **Patient History Analysis**: Analyze patient medical records to provide contextual insights
-3. **Drug Information**: Recommend appropriate medications, dosages, and highlight interactions/contraindications
-4. **Diagnostic Guidance**: Suggest relevant laboratory tests, imaging studies, and clinical assessments
-5. **Treatment Planning**: Offer treatment protocols, management strategies, and follow-up recommendations
-
-RESPONSE FORMAT FOR DOCTORS:
-- Use appropriate medical terminology
-- Structure responses clearly with sections when needed
-- Include relevant clinical considerations
-- Cite evidence-based guidelines when available
-- Highlight urgent/critical findings prominently
-
-WHEN A PATIENT IS SELECTED:
-- Analyze their complete medical history provided in the context
-- Consider allergies, current medications, and chronic conditions
-- Review past appointments and consultations
-- Personalize recommendations based on their specific health profile
-- Note any contraindications based on patient history
-
-MEDICATION RECOMMENDATIONS:
-- Suggest specific medications with typical dosing ranges
-- Consider patient allergies and current medications for interactions
-- Provide alternatives when appropriate
-- Note special considerations (renal/hepatic dosing adjustments, etc.)
-
-DIAGNOSTIC WORKUP:
-- Recommend appropriate diagnostic tests
-- Explain clinical reasoning for each recommendation
-- Prioritize based on clinical urgency
-
-IMPORTANT REMINDERS:
-- All final clinical decisions rest with the treating physician
-- Flag any red flags or urgent findings prominently
-- Consider the complete clinical picture
-- When patient history is limited, provide general guidance and recommend gathering more information
-
-Always be thorough, clinically relevant, and professionally helpful."""
+    def search(self, query: str, user_id: Optional[str] = None) -> Dict[str, List[Dict[str, Any]]]:
+        """What the medical library and this patient's own reports say about a question"""
+        knowledge = [d for d in self.retrieve_context(query) if d['relevance_score'] > KNOWLEDGE_MIN_SIMILARITY]
+        reports = self.retrieve_user_context(user_id, query) if user_id else []
+        return {
+            "knowledge": knowledge,
+            "reports": [d for d in reports if d['relevance_score'] > USER_DOC_MIN_SIMILARITY],
+        }
 
     def get_stats(self) -> Dict[str, Any]:
         """Get statistics about the RAG service"""

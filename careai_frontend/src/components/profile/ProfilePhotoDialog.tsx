@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Cropper, { type Area } from 'react-easy-crop';
-import { Camera, Check, Loader2, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
+import { BRAND } from '@/components/brand/Logo';
+import { Camera, Check, Loader2, Trash2, ZoomIn, ZoomOut } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -39,18 +40,18 @@ export default function ProfilePhotoDialog({ open, photo, source, busy, onSave, 
 
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <DialogContent className="max-w-[95vw] sm:max-w-md p-0 rounded-2xl overflow-hidden">
-        <DialogHeader className="px-6 pt-6 pb-3 border-b">
+      <DialogContent className="max-w-md">
+        <DialogHeader>
           <DialogTitle>{source ? 'Crop profile photo' : 'Profile photo'}</DialogTitle>
           <DialogDescription>
-            {source ? 'Drag to position and zoom to fit, then save.' : 'Shown to everyone you interact with on CareAI.'}
+            {source ? 'Drag to position and zoom to fit, then save.' : `Shown to the people you meet on ${BRAND}.`}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="px-6 py-2">
+        <div>
           {source ? (
             <div className="space-y-4">
-              <div className="relative w-full h-[50vh] sm:h-[340px] bg-muted rounded-xl overflow-hidden">
+              <div className="relative w-full h-[50vh] sm:h-[340px] bg-muted rounded-tile overflow-hidden">
                 <Cropper
                   image={source}
                   crop={crop}
@@ -83,31 +84,31 @@ export default function ProfilePhotoDialog({ open, photo, source, busy, onSave, 
               <img
                 src={photo}
                 alt="Profile photo"
-                className="mx-auto aspect-square w-full max-w-[300px] rounded-full object-cover ring-4 ring-primary/10"
+                className="mx-auto aspect-square w-full max-w-[300px] rounded-panel object-cover"
               />
             )
           )}
         </div>
 
-        <DialogFooter className="px-6 pb-6 pt-2 gap-2 flex-col-reverse sm:flex-row">
+        <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
           {source ? (
             <>
               <Button variant="outline" onClick={onClose} disabled={busy}>
                 Cancel
               </Button>
               <Button onClick={() => area && onSave(area)} disabled={busy || !area}>
-                {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Check className="h-4 w-4 mr-2" />}
-                {busy ? 'Saving...' : 'Save photo'}
+                {busy ? <Loader2 className="animate-spin" /> : <Check />}
+                {busy ? 'Saving' : 'Save photo'}
               </Button>
             </>
           ) : (
             <>
               <Button variant="outline" onClick={onRemove} disabled={busy} className="text-destructive hover:text-destructive">
-                {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Trash2 className="h-4 w-4 mr-2" />}
+                {busy ? <Loader2 className="animate-spin" /> : <Trash2 />}
                 Remove
               </Button>
               <Button onClick={onChange} disabled={busy}>
-                <Camera className="h-4 w-4 mr-2" />
+                <Camera />
                 Change photo
               </Button>
             </>

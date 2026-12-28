@@ -12,9 +12,9 @@ import { isJaasConfigured } from './services/jitsiService.js';
 import { initializeScheduler } from './services/scheduler.js';
 import { purgeClearedNotifications } from './services/notificationService.js';
 import authRouter from './routes/auth.js';
+import accountRouter from './routes/account.js';
 import doctorsRouter from './routes/doctors.js';
 import appointmentsRouter from './routes/appointments.js';
-import chatbotRouter from './routes/chatbot.js';
 import adminRouter from './routes/admin.js';
 import adminAppointmentsRouter from './routes/adminAppointments.js';
 import notificationsRouter from './routes/notifications.js';
@@ -31,6 +31,8 @@ import { startVideoConsultationReminderJob } from './jobs/videoConsultationRemin
 
 
 const app = express();
+// One proxy in front (Render): req.ip is then the visitor, which the request limits rely on
+app.set('trust proxy', 1);
 
 const corsOptions: cors.CorsOptions = {
   origin: env.nodeEnv === 'development' ? true : (origin, callback) => {
@@ -39,7 +41,7 @@ const corsOptions: cors.CorsOptions = {
     return callback(new Error('CORS not allowed'));
   },
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
 };
 
@@ -59,9 +61,9 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRouter);
+app.use('/api/account', accountRouter);
 app.use('/api/doctors', doctorsRouter);
 app.use('/api/appointments', appointmentsRouter);
-app.use('/api/chatbot', chatbotRouter);
 app.use('/api/admin/appointments', adminAppointmentsRouter);
 app.use('/api/notifications', notificationsRouter);
 app.use('/api/messages', messagesRouter);
@@ -89,7 +91,7 @@ const start = async () => {
     if (error.code === 'EADDRINUSE') {
       // eslint-disable-next-line no-console
       console.error(`❌ Port ${port} is already in use!`);
-      console.error(`💡 Run 'stop-services.ps1' first, then restart.`);
+      console.error(`💡 Run 'scripts\\stop-services.ps1' first, then restart.`);
     } else {
       // eslint-disable-next-line no-console
       console.error('Server failed to start:', error);
@@ -133,7 +135,3 @@ const start = async () => {
 };
 
 start();
-
-
-
-

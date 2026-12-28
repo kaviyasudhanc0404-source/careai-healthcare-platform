@@ -1,7 +1,7 @@
 import { VideoConsultation } from '../models/VideoConsultation.js';
-import { sendVideoConsultationReminder } from '../services/videoEmailService.js';
+import { sendVideoVisitReminder } from '../services/emails.js';
 import { notifyUsers } from '../services/notificationService.js';
-import { APPOINTMENT_PARTIES } from '../services/videoSessionService.js';
+import { APPOINTMENT_PARTIES, visitParties } from '../services/videoSessionService.js';
 import { env } from '../config/env.js';
 
 /** Reminders sent before a video consultation: minutes before -> flag on the session */
@@ -13,31 +13,14 @@ const REMINDERS = [
 /** Email + in-app reminder to the doctor and the patient of one session */
 async function sendReminder(session: any, minutesBefore: number) {
   const appointment = session.appointment;
-  const doctorName = appointment.doctor?.user?.name || 'Doctor';
-  const patientName = appointment.patient?.name || 'Patient';
+  const { doctor, patient, visit } = visitParties(appointment);
   const joinLink = `${env.frontendUrl}/video-consultation/${appointment._id}`;
 
-  const recipients = [
-    { userId: appointment.doctor?.user?._id, email: appointment.doctor?.user?.email, name: `Dr. ${doctorName}`, other: patientName },
-    { userId: appointment.patient?._id, email: appointment.patient?.email, name: patientName, other: `Dr. ${doctorName}` },
-  ];
-
-  for (const recipient of recipients) {
-    if (recipient.email) {
-      await sendVideoConsultationReminder({
-        to: recipient.email,
-        recipientName: recipient.name,
-        doctorName,
-        patientName,
-        date: appointment.preferredDate,
-        time: appointment.preferredTime,
-        minutesBefore,
-        joinLink,
-      });
-    }
-    await notifyUsers([recipient.userId], {
+  for (const [person, other] of [[doctor, patient], [patient, doctor]]) {
+    await sendVideoVisitReminder(person, visit, minutesBefore, joinLink);
+    await notifyUsers([person.id], {
       title: `🎥 Video Consultation in ${minutesBefore} minutes`,
-      message: `Your video consultation with ${recipient.other} starts in ${minutesBefore} minutes. Please be ready to join.`,
+      message: `Your video consultation with ${other.name} starts in ${minutesBefore} minutes. Please be ready to join.`,
       type: 'warning',
       metadata: { type: 'appointment', appointmentId: appointment._id.toString() },
     });

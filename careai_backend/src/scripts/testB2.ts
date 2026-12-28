@@ -1,11 +1,11 @@
 /**
- * Quick Backblaze B2 check: upload -> signed link -> download -> delete.
+ * Quick Backblaze B2 check: upload -> signed link -> download -> delete for good.
  * Run: npx tsx src/scripts/testB2.ts
  */
 import { checkB2Connection, uploadFile, getSignedFileUrl, deleteFile } from '../lib/b2Storage.js';
 
 const key = `_healthcheck/test-${Date.now()}.txt`;
-const content = `CareAI B2 test ${new Date().toISOString()}`;
+const content = `Nalvia B2 test ${new Date().toISOString()}`;
 
 async function main() {
   if (!(await checkB2Connection())) process.exit(1);

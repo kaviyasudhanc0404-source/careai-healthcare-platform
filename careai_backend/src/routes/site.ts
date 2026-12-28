@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { env } from '../config/env.js';
-import { sendEmail } from '../lib/brevoMail.js';
+import { tooMany } from '../lib/rateLimit.js';
+import { sendContactMessage } from '../services/emails.js';
 import { getPublicSettings, getSettings } from '../services/settingsService.js';
 
 /** Public website endpoints: settings the pages need, and the Contact form */
@@ -13,13 +14,6 @@ router.get('/settings', async (_req, res) => {
     res.status(500).json({ message: 'Server error' });
   }
 });
-
-const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
-
-// Simple flood protection: at most 5 messages per IP per hour
-const CONTACT_LIMIT = 5;
-const contactLog = new Map<string, number[]>();
 
 router.post('/contact', async (req, res) => {
   try {
@@ -38,29 +32,16 @@ router.post('/contact', async (req, res) => {
       return res.status(400).json({ message: 'Your message is too long' });
     }
 
-    const ip = req.ip || 'unknown';
-    const hourAgo = Date.now() - 60 * 60 * 1000;
-    const recent = (contactLog.get(ip) || []).filter((t) => t > hourAgo);
-    if (recent.length >= CONTACT_LIMIT) {
+    if (tooMany(`contact:${req.ip}`, 5, 60)) {
       return res.status(429).json({ message: 'Too many messages. Please try again later.' });
     }
 
     const supportEmail = (await getSettings()).supportEmail || env.brevo.senderEmail;
-    const result = await sendEmail({
-      to: supportEmail,
-      subject: `[CareAI Contact] ${subject}`,
-      fromName: 'CareAI Contact Form',
-      replyTo: { email, name },
-      text: `From: ${name} <${email}>\n\n${message}`,
-      html: `<p><strong>From:</strong> ${escapeHtml(name)} &lt;${escapeHtml(email)}&gt;</p>
-             <p><strong>Subject:</strong> ${escapeHtml(subject)}</p>
-             <p style="white-space:pre-wrap">${escapeHtml(message)}</p>`,
-    });
+    const result = await sendContactMessage(supportEmail, { name, email }, subject, message);
     if (!result.sent) {
       return res.status(502).json({ message: 'Your message could not be sent right now. Please try again later.' });
     }
 
-    contactLog.set(ip, [...recent, Date.now()]);
     res.json({ message: "Thank you for your message! We'll get back to you soon." });
   } catch {
     res.status(500).json({ message: 'Server error' });

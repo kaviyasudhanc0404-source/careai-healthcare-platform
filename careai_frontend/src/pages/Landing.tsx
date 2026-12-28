@@ -1,381 +1,169 @@
-import React from 'react';
-import { motion } from 'framer-motion';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { motion, useInView, useReducedMotion } from 'framer-motion';
+import { cn } from '@/lib/utils';
+import { ArrowRight, FileText, Heart, Video } from '@/components/icons';
+import { ASSISTANT, NalanMark, type NalanState } from '@/components/brand/Logo';
+import { IconTile, Notched, Reveal, cornerClass } from '@/components/kit';
+import Hero from '@/components/site/Hero';
+import Reviews from '@/components/site/Reviews';
+import SkinScanDialog from '@/components/site/SkinScanDialog';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@/contexts/AuthContext';
-import Navbar from '@/components/Navbar';
-import ReviewSystem from '@/components/ReviewSystem';
-import {
-  MessageSquare,
-  Users,
-  Camera,
-  Shield,
-  ArrowRight,
-  Brain,
-  Stethoscope,
-  Heart,
-} from 'lucide-react';
-import heroImage from '@/assets/hero-medical-ai.jpg';
 
-const Landing: React.FC = () => {
-  const navigate = useNavigate();
-  const { user } = useAuth();
+const Landing: React.FC = () => (
+  <>
+    <Hero />
+    <Tools />
+    <Way />
+    <ForDoctors />
+    <Reviews />
+  </>
+);
 
-  const features = [
-    {
-      icon: Brain,
-      title: "AI Symptom Chatbot",
-      description: "Describe your symptoms and get AI-powered health insights and condition predictions."
-    },
-    {
-      icon: Users,
-      title: "Verified Doctors",
-      description: "Connect with qualified doctors from our trusted platform for professional consultations."
-    },
-    {
-      icon: Camera,
-      title: "Skin Disease Prediction",
-      description: "Upload skin photos for instant AI analysis and dermatological insights."
-    },
-    {
-      icon: Shield,
-      title: "Secure & Private",
-      description: "Your health data is encrypted and protected with enterprise-grade security."
-    }
-  ];
+const NALAN_STATES: { state: NalanState; label: string }[] = [
+  { state: 'idle', label: 'Listening' },
+  { state: 'thinking', label: 'Thinking' },
+  { state: 'writing', label: 'Answering' },
+];
 
-
+/** Uneven grid of cards that open at the corner */
+const Tools: React.FC = () => {
+  const [mood, setMood] = useState(1);
   return (
-    <div className="min-h-screen bg-background">
-      <Navbar />
-      
-      {/* Hero Section */}
-      <section className="relative py-20 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-hero opacity-5"></div>
-        <div className="container-medical relative z-10">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <motion.div
-              initial={{ opacity: 0, x: -30 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.7 }}
-              className="space-y-8"
-            >
-              <div className="space-y-4">
-                <motion.h1 
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.2 }}
-                  className="text-4xl md:text-6xl font-bold leading-tight"
-                >
-                  AI-Powered{' '}
-                  <span className="bg-gradient-hero bg-clip-text text-transparent">
-                    Symptom Checker
-                  </span>{' '}
-                  with Skin Disease Prediction
-                </motion.h1>
-                
-                <motion.p 
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.4 }}
-                  className="text-lg text-muted-foreground max-w-2xl"
-                >
-                  Check your symptoms with AI, connect with trusted doctors on our platform, 
-                  and upload skin images for instant predictions. Your health, simplified.
-                </motion.p>
-              </div>
-
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.6 }}
-                className="flex flex-col sm:flex-row gap-4"
-              >
-                <Button 
-                  variant="medical" 
-                  size="lg"
-                  onClick={() => {
-                    if (user) {
-                      // Route based on user role
-                      if (user.role === 'patient') {
-                        navigate('/patient/symptom-checker');
-                      } else if (user.role === 'doctor') {
-                        navigate('/doctor/symptom-checker');
-                      } else if (user.role === 'admin') {
-                        navigate('/admin/dashboard');
-                      }
-                    } else {
-                      navigate('/login');
-                    }
-                  }}
-                  className="flex items-center gap-2"
-                >
-                  <MessageSquare className="h-5 w-5" />
-                  {user?.role === 'doctor' ? 'Clinical AI Assistant' : user?.role === 'admin' ? 'Go to Dashboard' : 'Start Symptom Check'}
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-                
-                <Button 
-                  variant="medical-outline" 
-                  size="lg"
-                  onClick={() => {
-                    if (user) {
-                      // Route based on user role
-                      if (user.role === 'patient') {
-                        navigate('/patient/doctors');
-                      } else if (user.role === 'doctor') {
-                        navigate('/doctor/patients');
-                      } else if (user.role === 'admin') {
-                        navigate('/admin/doctors');
-                      }
-                    } else {
-                      navigate('/login');
-                    }
-                  }}
-                >
-                  {user?.role === 'doctor' ? 'View Patients' : user?.role === 'admin' ? 'Manage Doctors' : 'Consult a Doctor'}
-                </Button>
-              </motion.div>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, x: 30 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.7, delay: 0.3 }}
-              className="relative"
-            >
-              <motion.div
-                animate={{
-                  y: [0, -15, 0],
-                }}
-                transition={{
-                  duration: 3,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                }}
-                className="relative rounded-3xl overflow-hidden shadow-medical-strong"
-              >
-                <img 
-                  src={heroImage} 
-                  alt="AI Healthcare Technology" 
-                  className="w-full h-auto"
-                />
-                <div className="absolute inset-0 bg-gradient-to-br from-primary/10 to-transparent"></div>
-              </motion.div>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* Features Section */}
-      <section className="py-20">
-        <div className="container-medical">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-16"
-          >
-            <h2 className="text-3xl md:text-4xl font-bold mb-4">
-              Complete Healthcare Solution
-            </h2>
-            <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              Everything you need for intelligent healthcare management and expert consultations
-            </p>
-          </motion.div>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
-            {features.map((feature, index) => (
-              <motion.div
-                key={feature.title}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.1 }}
-              >
-                <Card className="medical-card h-full hover:scale-105 cursor-pointer">
-                  <CardContent className="p-6 text-center">
-                    <div className="bg-gradient-hero p-3 rounded-xl w-fit mx-auto mb-4">
-                      <feature.icon className="h-6 w-6 text-white" />
-                    </div>
-                    <h3 className="text-xl font-semibold mb-2">{feature.title}</h3>
-                    <p className="text-muted-foreground">{feature.description}</p>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* How It Works */}
-      <section className="py-20 bg-gradient-subtle">
-        <div className="container-medical">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-16"
-          >
-            <h2 className="text-3xl md:text-4xl font-bold mb-4">How It Works</h2>
-            <p className="text-lg text-muted-foreground">Simple steps to better health</p>
-          </motion.div>
-
-          <div className="grid md:grid-cols-3 gap-8 max-w-4xl mx-auto">
-            {[
-              {
-                step: "1",
-                title: "Describe Symptoms",
-                description: "Chat with our AI about your symptoms and health concerns",
-                icon: MessageSquare
-              },
-              {
-                step: "2", 
-                title: "Get AI Analysis",
-                description: "Receive intelligent predictions and personalized health insights",
-                icon: Brain
-              },
-              {
-                step: "3",
-                title: "Connect with Doctor",
-                description: "Book consultations with verified doctors from our platform",
-                icon: Stethoscope
-              }
-            ].map((step, index) => (
-              <motion.div
-                key={step.step}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.2 }}
-                className="text-center"
-              >
-                <div className="relative mb-6">
-                  <div className="bg-gradient-hero p-4 rounded-full w-20 h-20 mx-auto flex items-center justify-center">
-                    <step.icon className="h-8 w-8 text-white" />
-                  </div>
-                  <div className="absolute -top-2 -right-2 bg-accent text-white text-sm font-bold w-8 h-8 rounded-full flex items-center justify-center">
-                    {step.step}
-                  </div>
+    <section className="container-page py-16 sm:py-20">
+      <Reveal><h2 className="max-w-xl text-3xl font-bold leading-[1.05] sm:text-[2.6rem]">Everything between a symptom and <span className="text-aurora">feeling better.</span></h2></Reveal>
+      <div className="mt-8 grid gap-4 sm:gap-5 md:grid-cols-6">
+        <Reveal className="md:col-span-6 lg:col-span-4">
+          <Notched wrapClassName="h-full" className="bg-card p-6 sm:p-9" corner={<Link to="/signup" aria-label={`Ask ${ASSISTANT}`} className={cn(cornerClass, 'bg-primary text-primary-foreground hover:scale-105 [&_svg]:-rotate-45')}><ArrowRight /></Link>}>
+            <div className="grid h-full items-center gap-8 sm:grid-cols-[1fr_auto]">
+              <div>
+                <h3 className="pr-14 text-2xl font-bold sm:pr-0 sm:text-3xl">{ASSISTANT} reads before answering</h3>
+                <p className="mt-3 max-w-md text-pretty text-muted-foreground sm:text-[17px]">Answers draw on a medical library and the reports you upload. When you need a doctor, you get names, not just advice.</p>
+                <div className="mt-6 flex w-fit gap-1 rounded-full bg-muted p-1" role="group" aria-label={`See ${ASSISTANT}'s states`}>
+                  {NALAN_STATES.map(({ label }, i) => (
+                    <button key={label} type="button" aria-pressed={i === mood} onClick={() => setMood(i)} className="relative rounded-full px-1.5 py-2.5 text-[13px] font-semibold min-[360px]:px-3.5 min-[360px]:text-sm sm:px-4">
+                      {i === mood && <motion.span layoutId="mood" className="absolute inset-0 rounded-full bg-card shadow" transition={{ type: 'spring', bounce: 0.2, duration: 0.5 }} />}
+                      <span className="relative">{label}</span>
+                    </button>
+                  ))}
                 </div>
-                <h3 className="text-xl font-semibold mb-3">{step.title}</h3>
-                <p className="text-muted-foreground">{step.description}</p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Testimonials */}
-      <ReviewSystem />
-
-      {/* CTA Section */}
-      <section className="py-20 bg-gradient-hero relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-r from-primary/20 to-secondary/20"></div>
-        <div className="container-medical relative z-10">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center text-white"
-          >
-            <h2 className="text-3xl md:text-4xl font-bold mb-4">
-              Ready to Take Control of Your Health?
-            </h2>
-            <p className="text-lg mb-8 opacity-90 max-w-2xl mx-auto">
-              Join thousands of users who trust CareAI for intelligent health insights and expert medical consultations.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button 
-                variant="medical-outline" 
-                size="lg"
-                onClick={() => navigate('/signup')}
-                className="bg-white/10 border-white text-white hover:bg-white hover:text-primary"
-              >
-                Get Started Free
-              </Button>
-              <Button 
-                variant="ghost" 
-                size="lg"
-                onClick={() => {
-                  if (user) {
-                    // Route based on user role
-                    if (user.role === 'patient') {
-                      navigate('/patient/symptom-checker');
-                    } else if (user.role === 'doctor') {
-                      navigate('/doctor/symptom-checker');
-                    } else if (user.role === 'admin') {
-                      navigate('/admin/dashboard');
-                    }
-                  } else {
-                    navigate('/login');
-                  }
-                }}
-                className="text-white hover:bg-white/20"
-              >
-                {user?.role === 'doctor' ? 'Clinical AI Assistant' : user?.role === 'admin' ? 'Go to Dashboard' : 'Try Symptom Checker'}
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="bg-card border-t border-border py-12">
-        <div className="container-medical">
-          <div className="grid md:grid-cols-4 gap-8">
-            <div className="space-y-4">
-              <div className="flex items-center space-x-2">
-                <div className="bg-gradient-hero p-2 rounded-xl">
-                  <Heart className="h-5 w-5 text-white" />
-                </div>
-                <span className="text-lg font-bold">CareAI</span>
               </div>
-              <p className="text-sm text-muted-foreground">
-                Intelligent healthcare solutions powered by AI for better patient outcomes.
-              </p>
+              <NalanMark state={NALAN_STATES[mood].state} className="mx-auto h-40 w-40 sm:mr-6 sm:mt-6 sm:h-48 sm:w-48" />
             </div>
-
-            <div className="space-y-4">
-              <h4 className="font-semibold">Product</h4>
-              <div className="space-y-2 text-sm text-muted-foreground">
-                <p>Symptom Checker</p>
-                <p>Skin Prediction</p>
-                <p>Doctor Network</p>
-                <p>Health Insights</p>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <h4 className="font-semibold">Company</h4>
-              <div className="space-y-2 text-sm text-muted-foreground">
-                <p>About Us</p>
-                <p>Careers</p>
-                <p>Press</p>
-                <p>Contact</p>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <h4 className="font-semibold">Legal</h4>
-              <div className="space-y-2 text-sm text-muted-foreground">
-                <p>Privacy Policy</p>
-                <p>Terms of Service</p>
-                <p>Cookie Policy</p>
-                <p>HIPAA Compliance</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="border-t border-border mt-8 pt-8 text-center text-sm text-muted-foreground">
-            <p>&copy; 2024 CareAI. All rights reserved.</p>
-          </div>
-        </div>
-      </footer>
-    </div>
+          </Notched>
+        </Reveal>
+        <Reveal delay={0.08} className="md:col-span-6 lg:col-span-2">
+          <SkinScanDialog>
+            <button type="button" className="block h-full w-full text-left">
+              <Notched wrapClassName="h-full" className="flex min-h-[20rem] flex-col justify-end bg-ink p-6 md:max-lg:min-h-[17rem] md:max-lg:pr-[52%] text-ink-foreground">
+                <SkinArt />
+                <h3 className="relative text-2xl font-bold">Scan a spot on your skin</h3>
+                <p className="relative mt-2 text-ink-foreground/80">A photo is compared with 23 conditions in seconds. No account needed.</p>
+              </Notched>
+            </button>
+          </SkinScanDialog>
+        </Reveal>
+        {[
+          { icon: Video, to: '/doctors', title: 'See a doctor from home', text: 'Pick a free slot, then meet by video. A summary of the call waits in your account.', tone: 'brand' as const },
+          { icon: FileText, to: '/features', title: 'One home for reports', text: 'Photograph a report once. Its medicines, results and allergies are read out for you.', tone: 'ai' as const },
+          { icon: Heart, to: '/features', title: 'A log you will keep', text: 'Visits, questions and documents sit on one timeline you can search and download.', tone: 'wait' as const },
+        ].map(({ icon, to, title, text, tone }, i) => (
+          <Reveal key={title} delay={i * 0.07} className="md:col-span-2">
+            <Link to={to} className="block h-full rounded-panel transition-transform duration-300 hover:-translate-y-1">
+              <Notched wrapClassName="h-full" className="bg-card p-6">
+                <IconTile icon={icon} tone={tone} size="lg" />
+                <h3 className="mt-7 text-xl font-semibold">{title}</h3>
+                <p className="mt-2 text-muted-foreground">{text}</p>
+              </Notched>
+            </Link>
+          </Reveal>
+        ))}
+      </div>
+    </section>
   );
 };
+
+/** What the scan looks at: a field of dots that swell and warm up around one spot */
+const DOTS = Array.from({ length: 13 * 11 }, (_, i) => {
+  const x = (i % 13) * 28 + 12, y = Math.floor(i / 13) * 28 + 12;
+  const heat = Math.max(0, 1 - Math.hypot(x - 205, y - 130) / 105);
+  return { x, y, r: 2 + heat * 10, tone: heat > 0.62 ? 'fill-glow-3' : heat > 0.28 ? 'fill-glow-2' : 'fill-glow-1' };
+});
+const SkinArt: React.FC = () => (
+  <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[62%] overflow-hidden [mask-image:linear-gradient(#000_70%,transparent)] md:max-lg:left-1/2 md:max-lg:h-full md:max-lg:[mask-image:linear-gradient(90deg,transparent,#000_30%)]">
+    <svg viewBox="0 0 360 310" preserveAspectRatio="xMidYMid slice" className="h-full w-full">{DOTS.map((dot) => <circle key={`${dot.x}-${dot.y}`} cx={dot.x} cy={dot.y} r={dot.r} className={dot.tone} />)}</svg>
+    <span className="absolute inset-x-0 h-0.5 animate-scan bg-ink-foreground shadow-[0_0_30px_8px_hsl(var(--glow-2)/0.7)]" />
+  </div>
+);
+
+const STEPS = [
+  { title: 'Ask', text: `Tell ${ASSISTANT} what is wrong. It asks for what is missing and says how urgent it sounds.`, look: 'bg-cobalt-600 text-[#fff]' },
+  { title: 'Choose', text: 'Compare fees, ratings and working days, then take a slot that suits you.', look: 'bg-glow-2 text-ink dark:text-background' },
+  { title: 'Meet', text: 'Join by video or walk in. The doctor has already read your symptoms.', look: 'bg-spark text-spark-foreground' },
+  { title: 'Follow up', text: 'Message the doctor, rate the visit, and find it all in your health log.', look: 'bg-ink text-ink-foreground' },
+];
+
+/** Four capsules, like the ones in the logo; the open one tells its step, and they take turns until touched */
+const Way: React.FC = () => {
+  const [open, setOpen] = useState(0);
+  const [touched, setTouched] = useState(false);
+  const ref = useRef<HTMLOListElement>(null);
+  const visible = useInView(ref, { amount: 0.4 });
+  const still = useReducedMotion();
+  useEffect(() => {
+    if (touched || still || !visible) return;
+    const timer = setInterval(() => setOpen((i) => (i + 1) % STEPS.length), 3600);
+    return () => clearInterval(timer);
+  }, [touched, still, visible]);
+  const choose = (i: number) => { setOpen(i); setTouched(true); };
+
+  return (
+    <section className="container-page">
+      <Reveal><h2 className="text-3xl font-bold sm:text-[2.6rem]">Four steps, one way through.</h2></Reveal>
+      <ol ref={ref} className="mt-8 flex flex-col gap-3 lg:h-[20rem] lg:flex-row">
+        {STEPS.map(({ title, text, look }, i) => {
+          const active = i === open;
+          return (
+            <li key={title} className={cn('min-w-0 transition-[flex-grow] duration-700 ease-smooth lg:basis-0', active ? 'lg:grow-[4.2]' : 'lg:grow')}>
+              <button
+                type="button" aria-expanded={active} onClick={() => choose(i)} onPointerEnter={(e) => e.pointerType === 'mouse' && choose(i)}
+                className={cn('relative flex h-full w-full overflow-hidden rounded-[2.2rem] p-5 text-left lg:rounded-[3rem] lg:p-7', look)}
+              >
+                <span className="flex w-full flex-col justify-between gap-1">
+                  <span className="flex items-center gap-4 lg:block">
+                    <span className="font-display text-4xl font-bold leading-none tracking-tighter lg:text-5xl">{i + 1}</span>
+                    <span className={cn('font-display text-xl font-semibold lg:hidden')}>{title}</span>
+                  </span>
+                  <span className={cn('grid transition-[grid-template-rows,opacity] duration-500 lg:absolute lg:bottom-7 lg:left-7 lg:w-[26rem] lg:max-w-[calc(100%-4.5rem)] lg:grid-rows-[1fr]', active ? 'grid-rows-[1fr] opacity-100 lg:delay-200' : 'grid-rows-[0fr] opacity-0 lg:duration-150')}>
+                    <span className="min-h-0 overflow-hidden">
+                      <span className="hidden font-display text-4xl font-bold tracking-tight lg:block">{title}</span>
+                      <span className="block pt-2 lg:text-lg">{text}</span>
+                    </span>
+                  </span>
+                  <span className={cn('absolute bottom-7 left-1/2 hidden -translate-x-1/2 rotate-180 whitespace-nowrap font-display text-xl font-semibold transition-opacity duration-300 [writing-mode:vertical-rl] lg:block', active ? 'opacity-0' : 'opacity-100 delay-300')} aria-hidden="true">{title}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+};
+
+const ForDoctors: React.FC = () => (
+  <section className="container-page pt-16 sm:pt-20">
+    <Reveal>
+      <Notched
+        className="aurora p-7 text-ink-foreground sm:p-10 lg:p-14"
+        corner={<Link to="/signup?role=doctor" aria-label="Join as a doctor" className={cn(cornerClass, 'bg-spark text-spark-foreground hover:scale-105 [&_svg]:-rotate-45')}><ArrowRight /></Link>}
+      >
+        <h2 className="max-w-3xl pr-12 text-4xl font-bold leading-none sm:text-5xl">Are you a doctor?</h2>
+        <p className="mt-4 max-w-xl text-ink-foreground/85 sm:text-lg">Set your hours and fee, take video calls in the browser, and let {ASSISTANT} bring up a patient's history while you listen.</p>
+        <Button asChild size="lg" variant="spark" className="mt-7"><Link to="/signup?role=doctor">Join as a doctor<ArrowRight /></Link></Button>
+      </Notched>
+    </Reveal>
+  </section>
+);
 
 export default Landing;

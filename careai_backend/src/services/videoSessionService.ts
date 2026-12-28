@@ -5,6 +5,7 @@ import {
   generateJitsiRoomName,
   VIDEO_CONSULTATION_DURATION,
 } from './jitsiService.js';
+import { VisitEmail, withTitle } from './emails.js';
 
 /**
  * Shared helpers for video consultation sessions.
@@ -31,15 +32,14 @@ const getScheduledStart = (appointment: any): Date =>
  * `appointment` must have doctor.user and patient populated (APPOINTMENT_PARTIES).
  */
 export async function createVideoSession(appointment: any) {
-  const doctorName = appointment.doctor?.user?.name || 'Doctor';
-  const patientName = appointment.patient?.name || appointment.patientName || 'Patient';
+  const { doctor, patient } = visitParties(appointment);
 
   return VideoConsultation.create({
     appointment: appointment._id,
     doctor: appointment.doctor?._id ?? appointment.doctor,
     patient: appointment.patient?._id ?? appointment.patient,
     jitsiRoomId: generateJitsiRoomId(appointment._id.toString()),
-    jitsiRoomName: generateJitsiRoomName(doctorName, patientName),
+    jitsiRoomName: generateJitsiRoomName(doctor.name, patient.name),
     scheduledStartTime: getScheduledStart(appointment),
     maxDuration: VIDEO_CONSULTATION_DURATION,
     status: 'scheduled',
@@ -126,4 +126,23 @@ export function sendVideoError(res: any, error: unknown, fallbackMessage: string
   }
   console.error(`${fallbackMessage}:`, error);
   return res.status(500).json({ message: fallbackMessage });
+}
+
+/** Who takes part in a visit and what its emails show. The appointment must be loaded with APPOINTMENT_PARTIES. */
+export function visitParties(appointment: any) {
+  const doctorUser = appointment.doctor?.user;
+  const patientUser = appointment.patient;
+  const doctor = { id: doctorUser?._id, email: doctorUser?.email, name: withTitle(doctorUser?.name || 'Doctor') };
+  const patient = {
+    id: patientUser?._id,
+    email: patientUser?.email || appointment.patientEmail,
+    name: patientUser?.name || appointment.patientName || 'Patient',
+  };
+  const visit: VisitEmail = {
+    doctorName: doctor.name,
+    patientName: patient.name,
+    date: appointment.preferredDate,
+    time: appointment.preferredTime,
+  };
+  return { doctor, patient, visit };
 }

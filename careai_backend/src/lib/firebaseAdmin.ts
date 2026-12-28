@@ -27,4 +27,15 @@ if (keyPath) {
   console.warn('  Google authentication will not work without Firebase Admin SDK');
 }
 
+/** Remove the record that Google sign-in left in Firebase. Accounts made with a password have none. */
+export async function deleteGoogleSignIn(email: string): Promise<void> {
+  if (!firebaseAdmin) return;
+  try {
+    const { uid } = await firebaseAdmin.auth().getUserByEmail(email);
+    await firebaseAdmin.auth().deleteUser(uid);
+  } catch (error: any) {
+    if (error?.code !== 'auth/user-not-found') throw error;
+  }
+}
+
 export default firebaseAdmin;

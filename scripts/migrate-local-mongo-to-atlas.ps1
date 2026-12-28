@@ -1,5 +1,5 @@
 <#
-  CareAI - copy the OLD local MongoDB data (careai database) to MongoDB Atlas.
+  Nalvia - copy the OLD local MongoDB data (careai database) to MongoDB Atlas.
 
   Why this is needed:
     MongoDB Server was uninstalled from this PC (no mongod.exe, no Windows service),

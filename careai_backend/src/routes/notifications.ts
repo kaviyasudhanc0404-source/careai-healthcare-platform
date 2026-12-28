@@ -4,7 +4,7 @@ import { Notification } from '../models/Notification.js';
 import { User } from '../models/User.js';
 import { Doctor } from '../models/Doctor.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
-import { sendBulkNotificationEmails } from '../services/emailService.js';
+import { sendNoticeEmails } from '../services/emails.js';
 import { markRead, removeForUser, visibleTo } from '../services/notificationService.js';
 
 const router = Router();
@@ -70,12 +70,7 @@ router.post('/send', requireAdmin, async (req: Request, res: Response): Promise<
     // Send emails if requested
     if (sendEmail && recipientList.length > 0) {
       try {
-        const emailResults = await sendBulkNotificationEmails(
-          recipientList,
-          title,
-          message,
-          type || 'info'
-        );
+        const emailResults = await sendNoticeEmails(recipientList, { title, message, type: type || 'info' });
         
         notification.emailSent = true;
         notification.emailStatus = emailResults;

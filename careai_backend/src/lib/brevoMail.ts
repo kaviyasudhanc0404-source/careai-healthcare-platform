@@ -1,7 +1,7 @@
 import { env } from '../config/env.js';
 
 /**
- * Brevo (transactional email API) - the only email sender used by CareAI.
+ * Brevo (transactional email API) - the only email sender. The emails themselves are in services/emails.ts.
  * Docs: https://developers.brevo.com/reference/sendtransacemail
  */
 const BREVO_SEND_URL = 'https://api.brevo.com/v3/smtp/email';
@@ -13,8 +13,6 @@ export interface EmailMessage {
   subject: string;
   html: string;
   text?: string;
-  /** Display name shown as the sender, e.g. "CareAI Notifications" */
-  fromName?: string;
   /** Where replies go (e.g. the visitor who used the contact form) */
   replyTo?: { email: string; name?: string };
 }
@@ -46,7 +44,7 @@ export async function sendEmail(message: EmailMessage): Promise<EmailResult> {
         accept: 'application/json',
       },
       body: JSON.stringify({
-        sender: { email: env.brevo.senderEmail, name: message.fromName || env.brevo.senderName },
+        sender: { email: env.brevo.senderEmail, name: env.brevo.senderName },
         to: [{ email: message.to, ...(message.toName ? { name: message.toName } : {}) }],
         subject: message.subject,
         htmlContent: message.html,

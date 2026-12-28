@@ -1,24 +1,16 @@
-import { useLocation } from "react-router-dom";
-import { useEffect } from "react";
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight } from '@/components/icons';
+import { LogoMark } from '@/components/brand/Logo';
+import { Button } from '@/components/ui/button';
 
-const NotFound = () => {
-  const location = useLocation();
-
-  useEffect(() => {
-    console.error("404 Error: User attempted to access non-existent route:", location.pathname);
-  }, [location.pathname]);
-
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-100">
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">404</h1>
-        <p className="mb-4 text-xl text-gray-600">Oops! Page not found</p>
-        <a href="/" className="text-blue-500 underline hover:text-blue-700">
-          Return to Home
-        </a>
-      </div>
-    </div>
-  );
-};
+const NotFound: React.FC = () => (
+  <div className="container-page flex min-h-[70vh] flex-col items-center justify-center text-center">
+    <LogoMark animated className="h-28 w-28" />
+    <h1 className="mt-8 text-5xl font-bold tracking-[-0.03em] sm:text-7xl">This way is closed.</h1>
+    <p className="mt-4 text-lg text-muted-foreground">There is no page at this address. It may have moved.</p>
+    <Button asChild size="lg" className="mt-8"><Link to="/">Go to the home page<ArrowRight /></Link></Button>
+  </div>
+);
 
 export default NotFound;

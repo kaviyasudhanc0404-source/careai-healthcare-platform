@@ -217,12 +217,34 @@ export async function cancelVideoSession(appointmentId: unknown, reason: string)
 /** Confirmed appointments are auto-closed this long after their start if never completed */
 const CONFIRMED_GRACE_MS = 24 * 60 * 60 * 1000;
 
+const startOf = (visit: Pick<IAppointment, 'preferredDate' | 'preferredTime'>) => appointmentStart(visit.preferredDate, visit.preferredTime).getTime();
+const confirmedIsOver = (visit: Pick<IAppointment, 'preferredDate' | 'preferredTime'>) => startOf(visit) + CONFIRMED_GRACE_MS < Date.now();
+
+/**
+ * Visits that are booked with a doctor right now, soonest first: accepted, and not finished, cancelled or long over.
+ * Only during such a visit may the doctor open the patient's record.
+ */
+export async function currentVisits(doctor: { _id: unknown; isApproved?: boolean }, patientId?: unknown) {
+  if (!doctor.isApproved) return [];
+  const visits = await Appointment.find({ doctor: doctor._id, status: 'confirmed', ...(patientId ? { patient: patientId } : {}) })
+    .select('patient patientName patientAge preferredDate preferredTime consultationType symptoms notes')
+    .populate<{ patient: { _id: mongoose.Types.ObjectId; name: string; avatar?: string } | null }>('patient', 'name avatar')
+    .sort({ preferredDate: 1, preferredTime: 1 }).lean();
+  return visits.flatMap(({ patient, ...visit }) => (patient && !confirmedIsOver(visit) ? [{ ...visit, patient }] : []));
+}
+export type CurrentVisit = Awaited<ReturnType<typeof currentVisits>>[number];
+
+/** Requests this doctor has not answered yet */
+export async function countWaiting(doctorId: unknown): Promise<number> {
+  const requests = await Appointment.find({ doctor: doctorId, status: 'pending', preferredDate: { $gte: clinicToday() } }).select('preferredDate preferredTime').lean();
+  return requests.filter((visit) => startOf(visit) > Date.now()).length;
+}
+
 /**
  * Pending requests the doctor never answered expire at their start time;
  * confirmed ones never marked completed are closed 24 hours after their start.
  */
 export async function expireStaleAppointments(): Promise<number> {
-  const now = Date.now();
   const candidates = await Appointment.find({
     status: { $in: ACTIVE_STATUSES },
     preferredDate: { $lte: clinicToday() },
@@ -230,9 +252,8 @@ export async function expireStaleAppointments(): Promise<number> {
 
   let expired = 0;
   for (const appt of candidates) {
-    const start = appointmentStart(appt.preferredDate, appt.preferredTime).getTime();
-    const isPendingExpired = appt.status === 'pending' && start <= now;
-    const isConfirmedExpired = appt.status === 'confirmed' && start + CONFIRMED_GRACE_MS < now;
+    const isPendingExpired = appt.status === 'pending' && startOf(appt) <= Date.now();
+    const isConfirmedExpired = appt.status === 'confirmed' && confirmedIsOver(appt);
     if (!isPendingExpired && !isConfirmedExpired) continue;
 
     const reason = isPendingExpired

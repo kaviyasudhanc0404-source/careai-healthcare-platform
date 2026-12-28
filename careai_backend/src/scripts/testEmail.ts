@@ -4,20 +4,16 @@
  *   npm run test:email -- you@mail.com -> sends to the given address
  */
 import { env } from '../config/env.js';
-import { isEmailConfigured, sendEmail } from '../lib/brevoMail.js';
+import { isEmailConfigured } from '../lib/brevoMail.js';
+import { sendTestEmail } from '../services/emails.js';
 
 async function main() {
   if (!isEmailConfigured()) {
-    throw new Error('Set BREVO_API_KEY and BREVO_SENDER_EMAIL in careai_backend/.env');
+    throw new Error('Set BREVO_API_KEY and BREVO_SENDER_EMAIL in .env');
   }
 
   const to = process.argv[2] || env.brevo.senderEmail;
-  const result = await sendEmail({
-    to,
-    subject: 'CareAI - Brevo test email',
-    text: 'If you received this, CareAI emails are working through Brevo.',
-    html: '<p>If you received this, <strong>CareAI emails are working through Brevo</strong>.</p>',
-  });
+  const result = await sendTestEmail({ email: to });
 
   if (!result.sent) throw new Error(result.error);
   console.log(`✅ Brevo accepted the email (messageId: ${result.messageId})`);

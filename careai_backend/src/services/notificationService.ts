@@ -181,6 +181,30 @@ function deleteEmptyNotifications() {
 }
 
 /**
+ * A deleted account leaves no trace: notifications it caused or that mention it, its visits
+ * or its ratings are deleted, and it is taken off every other one.
+ */
+export async function deleteNotificationsAbout(personIds: string[], thingIds: string[]): Promise<void> {
+  const users = personIds.map((id) => new mongoose.Types.ObjectId(id));
+  await Notification.deleteMany({
+    targetAudience: 'individual',
+    $or: [
+      { createdBy: { $in: users } },
+      { 'metadata.patientId': { $in: personIds } },
+      { 'metadata.doctorId': { $in: personIds } },
+      { 'metadata.appointmentId': { $in: thingIds } },
+      { 'metadata.ratingId': { $in: thingIds } },
+    ],
+  });
+  const isUser = { $in: users };
+  await Notification.updateMany(
+    { $or: [{ specificUsers: isUser }, { readBy: isUser }, { deletedBy: isUser }] },
+    { $pull: { specificUsers: isUser, readBy: isUser, deletedBy: isUser } },
+  );
+  await deleteEmptyNotifications();
+}
+
+/**
  * One-time cleanup: personal notifications users "cleared" before deletes became permanent
  * were only hidden. Take those users off them and delete the ones nobody has left.
  */

@@ -50,7 +50,7 @@ backend/
 ### Frontend Components
 
 ```
-CARE_AI/src/
+careai_frontend/src/
 ├── components/
 │   └── video/
 │       ├── VideoConsultationRoom.tsx      # Main video call UI
@@ -230,7 +230,7 @@ Response: { sessions: [...] }
 ### Jitsi Config (jitsiService.ts)
 ```typescript
 const JITSI_CONFIG = {
-  roomPrefix: 'care-ai-',
+  roomPrefix: 'nalvia-',
   domain: 'meet.jit.si',
   configOverwrite: {
     startWithAudioMuted: true,

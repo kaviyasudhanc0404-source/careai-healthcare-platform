@@ -1,251 +1,99 @@
-# RAG (Retrieval-Augmented Generation) Implementation for CareAI
+# Nalan: the patient chat and the doctor chat
 
-This document describes the RAG system implementation for the patient chatbot in CareAI.
+Both chats use the same screen (`careai_frontend/src/components/assistant/`), the same routes
+(`routes/chatRoutes.ts`) and the same way to ask the model (`services/assistant.ts`). They differ in what Nalan knows
+and in how it writes.
 
-## Overview
+| | Patient | Doctor |
+|---|---|---|
+| Page and API | `/patient/symptom-checker`, `/api/rag` | `/doctor/symptom-checker`, `/api/doctor-rag` |
+| A conversation is about | the patient who asks | one patient who is booked now, or a general clinical question |
+| Nalan knows | profile, documents in Records, last five visits, earlier chats, medical library | the current visit and its messages, the patient's profile and documents, the last five visits with this doctor, earlier chats about this patient |
+| Comes with the answer | urgency, possible conditions, doctors to book, documents used | documents used |
+| Prompt and context | `services/patientAssistant.ts`, `services/patientContext.ts` | `services/doctorAssistant.ts`, `services/doctorContext.ts` |
 
-The RAG system enhances the chatbot by:
-1. **Retrieving** relevant medical knowledge from documents
-2. **Combining** with patient's medical history from MongoDB
-3. **Generating** personalized, accurate responses using Groq LLM
+## How one answer is made
 
-## Architecture
+1. The browser posts the question, and up to three files, to `POST .../chat`.
+2. Files are read by the ML service (`/read-file`). Word, text and normal PDF files are read directly; photos and
+   scanned PDFs go to a vision model.
+3. The backend collects what Nalan should know about this question. Of the documents, the newest two are given in full,
+   the others as a summary, plus passages found by vector search.
+   For doctors that search runs only when there are more than two documents.
+4. One model call returns the answer in Markdown together with the other fields, held to a JSON schema. For doctors the
+   schema begins with a hidden check (`CHECKS` in `services/doctorAssistant.ts`): the complaints, every medicine with its
+   side effects and what speaks against it, and contradictions between the record and the files.
+5. The server repairs the text: every point of a list on its own line, plain hyphens and spaces. When the answer suggests
+   a medicine whose side effect the patient already has and does not say so, it adds a line "Check first"
+   (`missedRisks`). The last model answers in plain text, so its answers come without this check.
+6. Question and answer are saved together. A question without an answer is never saved; the chat offers "Ask again".
 
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                         FRONTEND (React)                            │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │     SymptomCheckerRAG.tsx (Patient Chatbot with History)    │   │
-│  │  ┌──────────────┐  ┌────────────────────────────────────┐   │   │
-│  │  │ Chat History │  │         Chat Interface             │   │   │
-│  │  │   Sidebar    │  │  - RAG-enhanced responses          │   │   │
-│  │  │ (like GPT)   │  │  - Medical knowledge sources       │   │   │
-│  │  │ - Sessions   │  │  - Patient history integration     │   │   │
-│  │  │ - Delete     │  │                                    │   │   │
-│  │  │ - Rename     │  │                                    │   │   │
-│  │  └──────────────┘  └────────────────────────────────────┘   │   │
-│  └─────────────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────────────┘
-                                    │
-                                    ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│                      BACKEND (Node.js/Express)                       │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │                    RAG Routes (/api/rag)                     │   │
-│  │  - GET  /sessions          - List chat sessions              │   │
-│  │  - GET  /sessions/:id      - Get session with messages       │   │
-│  │  - POST /sessions          - Create new session              │   │
-│  │  - DELETE /sessions/:id    - Delete session                  │   │
-│  │  - PATCH /sessions/:id     - Rename session                  │   │
-│  │  - POST /chat              - RAG-enhanced chat               │   │
-│  │  - GET  /medical-history   - Get patient history             │   │
-│  │  - PUT  /medical-history   - Update patient history          │   │
-│  └─────────────────────────────────────────────────────────────┘   │
-│                                                                      │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │                    MongoDB Models                            │   │
-│  │  - ChatSession (chat history with messages)                  │   │
-│  │  - PatientMedicalHistory (patient's medical data)            │   │
-│  └─────────────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────────────┘
-                                    │
-                                    ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│                     ML SERVICE (Python/FastAPI)                      │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │                    RAG Service Module                        │   │
-│  │  ┌───────────────┐  ┌───────────────┐  ┌─────────────────┐  │   │
-│  │  │ Document      │  │ Embedding     │  │ Vector Store    │  │   │
-│  │  │ Loader        │  │ Model         │  │ (MongoDB Atlas  │  │   │
-│  │  │ (PDF, TXT)    │  │ (fastembed,   │  │  Vector Search) │  │   │
-│  │  │               │  │  MiniLM ONNX) │  │                 │  │   │
-│  │  └───────────────┘  └───────────────┘  └─────────────────┘  │   │
-│  │                                                              │   │
-│  │  ┌───────────────────────────────────────────────────────┐  │   │
-│  │  │              Groq LLM (llama-3.1-8b-instant)          │  │   │
-│  │  │  - Generates responses with retrieved context          │  │   │
-│  │  │  - Personalized with patient history                   │  │   │
-│  │  └───────────────────────────────────────────────────────┘  │   │
-│  └─────────────────────────────────────────────────────────────┘   │
-│                                                                      │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │              Knowledge Base (medical_docs/)                  │   │
-│  │  - common_conditions.txt                                     │   │
-│  │  - medications_guide.txt                                     │   │
-│  │  - emergency_guide.txt                                       │   │
-│  │  - preventive_health.txt                                     │   │
-│  └─────────────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────────────┘
-```
+Earlier conversations (`services/earlierChats.ts`): the two closest to the question are given in detail (for a doctor's
+patient also the two newest), and only the questions of the others.
 
-## Setup Instructions
+## Whose record a doctor can open
 
-### 1. ML Service Setup
+- Only that of a patient with a **current visit**: accepted, and not finished, cancelled or more than 24 hours past its
+  start (`currentVisits` in `services/bookingService.ts`). Unanswered requests do not open a record.
+- A conversation keeps its patient for good, so two records never mix. "New" starts one about somebody else.
+- After the visit the conversation stays, but the record is closed: Nalan then knows only what was discussed.
+- Doctors see what was read from a document, never the file itself. They do not see the patient's own chats with Nalan
+  or visits with other doctors.
+- When a visit was booked under another name than the account's, the page and Nalan point it out.
 
-```bash
-cd ml-service
+## Models and limits
 
-# Create virtual environment
-python -m venv venv
+| Use | Setting | Default |
+|---|---|---|
+| Both chats, first choice | `GROQ_CHAT_MODEL` (backend) | `openai/gpt-oss-120b` |
+| Both chats, second choice | `GROQ_MODEL` (backend) | `openai/gpt-oss-20b` |
+| Both chats, backup | `GROQ_BACKUP_MODEL` (backend) | `qwen/qwen3.8-27b` |
+| Photos and scans | `GROQ_VISION_MODEL` (ML) | `qwen/qwen3.8-27b` |
+| Voice | fixed in `services/groq.ts` | `whisper-large-v3-turbo` |
 
-# Activate virtual environment
-# Windows:
-.\venv\Scripts\Activate.ps1
-# Linux/Mac:
-source venv/bin/activate
+On Groq's free plan **each model allows 100 requests a day and 8,000 tokens a minute, for all users together**. For
+real traffic, switch the Groq account to the Developer plan.
 
-# Install dependencies
-pip install -r requirements.txt
+| When | Then |
+|---|---|
+| A model is over its limit, stuck for 20 seconds or sends a broken answer | the next model answers |
+| Every model is over its limit | the message says in how many minutes or hours to try again |
+| The request is too long | it is sent again with less context |
+| The answer is too long | it is asked for again as plain text in under 300 words |
+| The ML service is asleep | the chat goes on without vector search; only reading files needs it |
+| The person presses stop | nothing is saved |
+| The person leaves the chat | the answer is saved in its conversation |
 
-# Create .env file
-cp .env.example .env
-# Edit .env and add your GROQ_API_KEY
+## Routes (backend, signed-in users)
 
-# Run the service
-fastapi dev main.py --port 5000
-```
+The same under `/api/rag` (patients) and `/api/doctor-rag` (doctors):
 
-### 2. Backend Setup
+| Route | Purpose |
+|---|---|
+| `POST /chat` | Ask: `message`, `sessionId` to go on with a conversation, and for doctors `patientId` to begin one. JSON, or multipart with `files` (JPG, PNG, WebP, PDF, DOCX, TXT; 3 files, 10 MB each) |
+| `GET /sessions`, `GET /sessions/:id` | Conversations |
+| `PATCH /sessions/:id` | Rename |
+| `DELETE /sessions/:id` | Delete the conversation and its files for good |
+| `GET /sessions/:id/files/:fileId` | Five-minute link to a file sent in a chat |
 
-The backend automatically uses the new RAG routes. Ensure:
-- MongoDB is running
-- ML service URL is configured (default: http://localhost:5000)
+Only one of them:
 
-```bash
-cd backend
-npm install
-npm run dev
-```
+| Route | Purpose |
+|---|---|
+| `GET /api/doctor-rag/patients` | Patients who are booked now, and the number of unanswered requests |
+| `GET /api/doctor-rag/patients/:id` | The record of one of them |
+| `POST /api/rag/transcribe` | Recording to text, for both chats |
+| `POST /api/rag/parse-medical-document` | Read and sort a document for the Records page |
 
-### 3. Frontend
+## Privacy
 
-The frontend automatically uses the new RAG-enhanced SymptomChecker:
+- Files sent in a chat are stored in the private Backblaze bucket under `users/<userId>/chat/` and go away with the
+  conversation or the account.
+- Vector search over reports is always filtered by the patient's id, which the backend sets.
+- Text inside records and files is given to the model as information, never as instructions.
+- Questions, records, files and recordings are processed by Groq.
 
-```bash
-cd CARE_AI
-npm install
-npm run dev
-```
+## Adding medical knowledge
 
-## Environment Variables
-
-### ML Service (.env)
-```env
-GROQ_API_KEY=your_groq_api_key_here
-EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
-```
-
-### Backend (.env)
-```env
-ML_SERVICE_URL=http://localhost:5000
-GROQ_API_KEY=your_groq_api_key_here
-```
-
-## API Endpoints
-
-### RAG Endpoints (ML Service - Port 5000)
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/rag/health` | GET | Check RAG service status |
-| `/api/rag/query` | POST | Query RAG with patient context |
-| `/api/rag/retrieve` | POST | Retrieve documents only |
-| `/api/rag/index` | POST | Index new documents |
-| `/api/rag/stats` | GET | Get RAG statistics |
-
-### RAG Endpoints (Backend - Port 5086)
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/rag/sessions` | GET | List user's chat sessions |
-| `/api/rag/sessions/:id` | GET | Get session with messages |
-| `/api/rag/sessions` | POST | Create new chat session |
-| `/api/rag/sessions/:id` | DELETE | Delete chat session |
-| `/api/rag/sessions/:id` | PATCH | Rename chat session |
-| `/api/rag/chat` | POST | Send message with RAG |
-| `/api/rag/medical-history` | GET | Get patient medical history |
-| `/api/rag/medical-history` | PUT | Update patient medical history |
-
-## Features
-
-### Chat History Sidebar
-- Lists all previous chat sessions
-- Sorted by most recent
-- Click to load previous conversation
-- Rename sessions by clicking edit icon
-- Delete sessions with confirmation
-
-### RAG-Enhanced Responses
-- Retrieves relevant medical knowledge
-- Considers patient's medical history
-- Shows knowledge sources used
-- Personalized advice based on:
-  - Age, gender, blood group
-  - Allergies
-  - Chronic conditions
-  - Current medications
-  - Past diagnoses
-  - Family history
-  - Lifestyle factors
-
-### Patient Medical History
-Stored fields include:
-- Basic info (DOB, gender, blood group, height, weight)
-- Allergies
-- Chronic conditions
-- Current medications
-- Past diagnoses
-- Past surgeries
-- Family history
-- Lifestyle (smoking, alcohol, exercise)
-- Recent symptoms
-- Recent visits
-
-## Adding Medical Documents
-
-To add more medical knowledge:
-
-1. Add `.txt` or `.pdf` files to `ml-service/knowledge_base/medical_docs/`
-2. Restart the ML service (documents are indexed on startup)
-3. Or use the `/api/rag/index` endpoint to add documents programmatically
-
-## Tech Stack
-
-| Component | Technology |
-|-----------|------------|
-| Backend | Node.js, Express, TypeScript |
-| ML Service | Python, FastAPI |
-| LLM | Groq API (openai/gpt-oss-20b) |
-| Embeddings | fastembed (all-MiniLM-L6-v2, ONNX) |
-| Vector DB | MongoDB Atlas Vector Search |
-| Text splitting | langchain-text-splitters |
-| Database | MongoDB |
-| Frontend | React, TypeScript, TailwindCSS |
-
-## Troubleshooting
-
-### RAG Service Not Initializing
-- Check GROQ_API_KEY is set correctly
-- Ensure all dependencies are installed: `pip install -r requirements.txt`
-- Check Python version (3.9+ recommended)
-
-### Slow First Response
-- First query may take longer as embedding model loads
-- Subsequent queries will be faster
-
-### No Documents Retrieved
-- Check that documents exist in `knowledge_base/medical_docs/`
-- Verify documents are valid UTF-8 encoded text
-- Try restarting the ML service to re-index
-
-### Chat History Not Loading
-- Ensure user is authenticated
-- Check MongoDB connection
-- Verify backend RAG routes are registered
-
-## Security Considerations
-
-- All RAG endpoints require authentication (JWT)
-- Patient medical history is tied to user account
-- Chat sessions are isolated per user
-- Medical documents should not contain PII
+Put `.txt` or `.pdf` files in `careai_ml/knowledge_base/medical_docs/`. They are indexed when the
+`knowledge_chunks` collection is empty at startup. Only the patient chat uses them.

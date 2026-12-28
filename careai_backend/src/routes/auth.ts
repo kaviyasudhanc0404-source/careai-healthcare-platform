@@ -1,11 +1,9 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
-import { User, IUser } from '../models/User.js';
+import { User, IUser, findByLogin } from '../models/User.js';
 import { Doctor } from '../models/Doctor.js';
-import { env } from '../config/env.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, signToken } from '../middleware/auth.js';
 import { notifyNewDoctorRegistration, notifyNewPatientRegistration, notifyPatientProfileCompletion } from '../services/notificationService.js';
 import firebaseAdmin from '../lib/firebaseAdmin.js';
 import { getSettings, checkPasswordRules } from '../services/settingsService.js';
@@ -30,8 +28,6 @@ function toSessionUser(user: IUser) {
     createdAt: user.createdAt,
   };
 }
-
-const signToken = (user: IUser) => jwt.sign({ userId: user.id, role: user.role }, env.jwtSecret, { expiresIn: '7d' });
 
 /** Why this account may not log in (blocked user or blocked doctor profile), or null */
 async function blockedReason(user: IUser): Promise<string | null> {
@@ -116,8 +112,7 @@ router.post('/signup', async (req, res) => {
 router.post('/login', async (req, res) => {
   try {
     const { email, password, role } = req.body;
-    // Log in with email or username
-    const user = await User.findOne({ $or: [{ email }, { username: email }] });
+    const user = await findByLogin(email); // email or username
     if (!user) return res.status(401).json({ message: 'Invalid credentials' });
 
     // Non-admin users must pick their own role on the login form; admins may pick any
@@ -271,38 +266,6 @@ router.put('/profile', requireAuth, async (req, res) => {
     
     if (!user) return res.status(404).json({ message: 'User not found' });
     res.json({ user, message: 'Profile updated successfully' });
-  } catch (err) {
-    return res.status(500).json({ message: 'Server error' });
-  }
-});
-
-// Change password
-router.put('/change-password', requireAuth, async (req, res) => {
-  try {
-    const { currentPassword, newPassword } = req.body;
-    
-    if (!currentPassword || !newPassword) {
-      return res.status(400).json({ message: 'Current and new passwords are required' });
-    }
-    
-    const passwordProblem = await checkPasswordRules(newPassword);
-    if (passwordProblem) return res.status(400).json({ message: passwordProblem });
-    
-    const user = await User.findById(req.auth!.userId);
-    if (!user) return res.status(404).json({ message: 'User not found' });
-    
-    // Verify current password
-    const isValid = await bcrypt.compare(currentPassword, user.passwordHash);
-    if (!isValid) {
-      return res.status(400).json({ message: 'Current password is incorrect' });
-    }
-    
-    // Hash new password
-    const newPasswordHash = await bcrypt.hash(newPassword, 10);
-    user.passwordHash = newPasswordHash;
-    await user.save();
-    
-    res.json({ message: 'Password changed successfully' });
   } catch (err) {
     return res.status(500).json({ message: 'Server error' });
   }

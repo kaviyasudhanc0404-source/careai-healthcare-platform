@@ -1,12 +1,13 @@
 import { Router, Request, Response } from 'express';
-import { User } from '../models/User.js';
+import { IUser, User } from '../models/User.js';
 import { Doctor } from '../models/Doctor.js';
 import { Appointment } from '../models/Appointment.js';
 import { Rating } from '../models/Rating.js';
 import { SystemSettings } from '../models/SystemSettings.js';
 import { getSettings, clearSettingsCache, checkPasswordRules } from '../services/settingsService.js';
 import { requireAdmin } from '../middleware/auth.js';
-import { sendNotificationEmail } from '../services/emailService.js';
+import { deleteAccount } from '../services/accountService.js';
+import { sendAccountRemoved, sendAccountSuspended, sendNoticeEmail, sendTestEmail } from '../services/emails.js';
 import { notifyUsers, NotificationData } from '../services/notificationService.js';
 import { isEmailConfigured } from '../lib/brevoMail.js';
 import { env } from '../config/env.js';
@@ -176,25 +177,7 @@ router.put('/doctors/:id/block', async (req: Request, res: Response): Promise<vo
     // Also update the associated user isBlocked status
     await User.findByIdAndUpdate(doctor.user, { isBlocked: blocked });
 
-    // Send email notification if blocking and reason is provided
-    if (blocked && reason && (doctor.user as any).email) {
-      const userName = (doctor.user as any).name || 'Doctor';
-      const userEmail = (doctor.user as any).email;
-      
-      try {
-        await sendNotificationEmail({
-          to: userEmail,
-          recipientName: userName,
-          title: 'Account Suspended - Action Required',
-          message: `Your CareAI doctor account has been suspended.\n\nReason:\n${reason}\n\nIf you believe this is a mistake or would like to appeal this decision, please contact our support team immediately.\n\nYour account access has been restricted and you will not be able to provide consultations until this matter is resolved.`,
-          type: 'alert'
-        });
-        console.log(`✅ Block notification email sent to ${userEmail}`);
-      } catch (emailError) {
-        console.error('Failed to send block notification email:', emailError);
-        // Don't fail the request if email fails
-      }
-    }
+    if (blocked) await sendAccountSuspended(doctor.user as any, reason);
 
     res.json({ message: `Doctor ${blocked ? 'blocked' : 'unblocked'} successfully`, doctor });
   } catch (error) {
@@ -227,23 +210,17 @@ router.put('/doctors/:id/approve', async (req: Request, res: Response): Promise<
     const doctorUser = doctor.user as any;
     const notice: NotificationData = approved
       ? {
-          title: 'Congratulations! Your Doctor Profile Has Been Approved',
-          message: `Great news! Your CareAI doctor profile has been reviewed and approved by our admin team.\n\nYou can now:\n✓ Be visible to patients on the platform\n✓ Receive appointment requests\n✓ Start providing consultations\n\nPlease keep your profile information up to date.${reason ? `\n\nAdmin Note:\n${reason}` : ''}`,
+          title: 'Your doctor profile is approved',
+          message: `Our team checked your profile and approved it. Patients can now find you and book a visit.\n\nPlease keep your times and profile up to date.${reason ? `\n\nNote from our team: ${reason}` : ''}`,
           type: 'success'
         }
       : {
-          title: 'Profile Approval Update - Action Required',
-          message: `Your CareAI doctor profile has been reviewed by our admin team.\n\nUnfortunately, we are unable to approve your profile at this time.\n\n${reason ? `Reason:\n${reason}\n\n` : ''}Please review your profile information, make the necessary corrections and resubmit for review.`,
+          title: 'Your doctor profile needs changes',
+          message: `Our team checked your profile and could not approve it yet.${reason ? `\n\nReason: ${reason}` : ''}\n\nPlease correct your profile and send it for review again.`,
           type: 'warning'
         };
-    await notifyUsers([doctorUser?._id], notice, req.adminUser!._id);
-    if (doctorUser?.email) {
-      try {
-        await sendNotificationEmail({ to: doctorUser.email, recipientName: doctorUser.name || 'Doctor', ...notice });
-      } catch (emailError) {
-        console.error('Failed to send approval email:', emailError);
-      }
-    }
+    await notifyUsers([doctorUser?._id], notice, req.account!._id);
+    await sendNoticeEmail(doctorUser, notice);
 
     res.json({ 
       message: `Doctor ${approved ? 'approved' : 'disapproved'} successfully`, 
@@ -260,41 +237,23 @@ router.delete('/doctors/:id', async (req: Request, res: Response): Promise<void>
     const { id } = req.params;
     const { reason } = req.body;
 
-    const doctor = await Doctor.findById(id).populate('user');
+    const doctor = await Doctor.findById(id).populate<{ user: IUser | null }>('user');
     if (!doctor) {
       res.status(404).json({ error: 'Doctor not found' });
       return;
     }
 
-    // Send email notification before deletion if reason is provided
-    if (reason && (doctor.user as any).email) {
-      const userName = (doctor.user as any).name || 'Doctor';
-      const userEmail = (doctor.user as any).email;
-      
-      try {
-        await sendNotificationEmail({
-          to: userEmail,
-          recipientName: userName,
-          title: 'Account Removed - Important Notice',
-          message: `Your CareAI doctor account has been permanently removed from our platform.\n\nReason:\n${reason}\n\nThis action is final and your account data will be deleted. If you have any questions or concerns, please contact our support team within 30 days.\n\nThank you for your time with CareAI.`,
-          type: 'alert'
-        });
-        console.log(`✅ Removal notification email sent to ${userEmail}`);
-      } catch (emailError) {
-        console.error('Failed to send removal notification email:', emailError);
-        // Don't fail the request if email fails
-      }
+    if (doctor.user) {
+      await deleteAccount(doctor.user);
+      if (reason) await sendAccountRemoved(doctor.user, reason);
+    } else {
+      await doctor.deleteOne(); // a profile left without its account
     }
-
-    // Remove associated user account
-    await User.findByIdAndDelete(doctor.user);
-    
-    // Remove doctor
-    await Doctor.findByIdAndDelete(id);
 
     res.json({ message: 'Doctor removed successfully' });
   } catch (error) {
-    res.status(500).json({ error: 'Failed to remove doctor' });
+    console.error('Removing a doctor failed:', error);
+    res.status(500).json({ error: 'The doctor could not be removed completely. Please try again.' });
   }
 });
 
@@ -304,7 +263,7 @@ router.put('/patients/:id/block', async (req: Request, res: Response): Promise<v
     const { id } = req.params;
     const { blocked, reason } = req.body;
 
-    const user = await User.findById(id);
+    const user = await User.findOne({ _id: id, role: 'patient' });
     if (!user) {
       res.status(404).json({ error: 'Patient not found' });
       return;
@@ -313,35 +272,7 @@ router.put('/patients/:id/block', async (req: Request, res: Response): Promise<v
     user.isBlocked = blocked;
     await user.save();
 
-    // Send email notification if blocking and reason is provided
-    if (blocked && reason && user.email) {
-      const userName = user.name || 'Patient';
-      const userEmail = user.email;
-      
-      console.log(`📧 Attempting to send block notification email to: ${userEmail}`);
-      console.log(`📝 Reason: ${reason}`);
-      
-      try {
-        const emailSent = await sendNotificationEmail({
-          to: userEmail,
-          recipientName: userName,
-          title: 'Account Suspended - Action Required',
-          message: `Your CareAI account has been suspended.\n\nReason:\n${reason}\n\nIf you believe this is a mistake or would like to appeal this decision, please contact our support team immediately.\n\nYour account access has been restricted and you will not be able to use our services until this matter is resolved.`,
-          type: 'alert'
-        });
-        
-        if (emailSent) {
-          console.log(`✅ Block notification email sent successfully to ${userEmail}`);
-        } else {
-          console.error(`❌ Block notification email failed to send to ${userEmail}`);
-        }
-      } catch (emailError: any) {
-        console.error('Failed to send block notification email:', emailError?.message || emailError);
-        // Don't fail the request if email fails
-      }
-    } else {
-      console.log(`⚠️  Email not sent. blocked=${blocked}, reason=${!!reason}, email=${!!user.email}`);
-    }
+    if (blocked) await sendAccountSuspended(user, reason);
 
     res.json({ message: `Patient ${blocked ? 'blocked' : 'unblocked'} successfully`, user });
   } catch (error) {
@@ -355,54 +286,26 @@ router.delete('/patients/:id', async (req: Request, res: Response): Promise<void
     const { id } = req.params;
     const { reason } = req.body;
 
-    const user = await User.findById(id);
+    const user = await User.findOne({ _id: id, role: 'patient' });
     if (!user) {
       res.status(404).json({ error: 'Patient not found' });
       return;
     }
 
-    // Send email notification before deletion if reason is provided
-    if (reason && user.email) {
-      const userName = user.name || 'Patient';
-      const userEmail = user.email;
-      
-      console.log(`📧 Attempting to send removal notification email to: ${userEmail}`);
-      console.log(`📝 Reason: ${reason}`);
-      
-      try {
-        const emailSent = await sendNotificationEmail({
-          to: userEmail,
-          recipientName: userName,
-          title: 'Account Removed - Important Notice',
-          message: `Your CareAI account has been permanently removed from our platform.\n\nReason:\n${reason}\n\nThis action is final and your account data will be deleted. If you have any questions or concerns, please contact our support team within 30 days.\n\nThank you for using CareAI.`,
-          type: 'alert'
-        });
-        
-        if (emailSent) {
-          console.log(`✅ Removal notification email sent successfully to ${userEmail}`);
-        } else {
-          console.error(`❌ Removal notification email failed to send to ${userEmail}`);
-        }
-      } catch (emailError: any) {
-        console.error('Failed to send removal notification email:', emailError?.message || emailError);
-        // Don't fail the request if email fails
-      }
-    } else {
-      console.log(`⚠️  Email not sent. reason=${!!reason}, email=${!!user.email}`);
-    }
-
-    await User.findByIdAndDelete(id);
+    await deleteAccount(user);
+    if (reason) await sendAccountRemoved(user, reason);
 
     res.json({ message: 'Patient removed successfully' });
   } catch (error) {
-    res.status(500).json({ error: 'Failed to remove patient' });
+    console.error('Removing a patient failed:', error);
+    res.status(500).json({ error: 'The patient could not be removed completely. Please try again.' });
   }
 });
 
 // Get all admins
 router.get('/admins', async (req: Request, res: Response): Promise<void> => {
   try {
-    const currentUser = req.adminUser!;
+    const currentUser = req.account!;
     const admins = await User.find({ role: 'admin' })
       .select('-passwordHash')
       .sort({ createdAt: -1 });
@@ -429,7 +332,7 @@ router.get('/admins', async (req: Request, res: Response): Promise<void> => {
 router.post('/create', async (req: Request, res: Response): Promise<void> => {
   try {
     // Check if the current user is a super admin
-    const currentUser = req.adminUser!;
+    const currentUser = req.account!;
     if (!currentUser.superAdmin) {
       res.status(403).json({ error: 'Only Super Administrator can create admin accounts' });
       return;
@@ -490,7 +393,7 @@ router.post('/create', async (req: Request, res: Response): Promise<void> => {
 router.delete('/admins/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     // Check if the current user is a super admin
-    const currentUser = req.adminUser!;
+    const currentUser = req.account!;
     if (!currentUser.superAdmin) {
       res.status(403).json({ error: 'Only Super Administrator can delete admin accounts' });
       return;
@@ -528,7 +431,7 @@ router.delete('/admins/:id', async (req: Request, res: Response): Promise<void> 
 router.put('/admins/:id/block', async (req: Request, res: Response): Promise<void> => {
   try {
     // Check if the current user is a super admin
-    const currentUser = req.adminUser!;
+    const currentUser = req.account!;
     if (!currentUser.superAdmin) {
       res.status(403).json({ error: 'Only Super Administrator can block admin accounts' });
       return;
@@ -559,22 +462,7 @@ router.put('/admins/:id/block', async (req: Request, res: Response): Promise<voi
     admin.isBlocked = isBlocked;
     await admin.save();
 
-    // Send email notification
-    if (isBlocked && admin.email) {
-      try {
-        await sendNotificationEmail({
-          to: admin.email,
-          recipientName: admin.name || 'Administrator',
-          title: 'Account Access Suspended',
-          message: `Your administrator account on CareAI has been suspended by the Super Administrator.\n\nYour access to the admin panel has been restricted. If you believe this is a mistake or would like more information, please contact the Super Administrator.\n\nThank you for your understanding.`,
-          type: 'alert'
-        });
-        console.log(`✅ Block notification email sent to ${admin.email}`);
-      } catch (emailError) {
-        console.error('Failed to send block notification email:', emailError);
-        // Don't fail the request if email fails
-      }
-    }
+    if (isBlocked) await sendAccountSuspended(admin);
 
     res.json({ 
       message: `Admin ${isBlocked ? 'blocked' : 'unblocked'} successfully`,
@@ -721,14 +609,8 @@ router.get('/email/status', async (req: Request, res: Response): Promise<void> =
 
 // Send a Brevo test email to the logged-in admin
 router.post('/email/test', async (req: Request, res: Response): Promise<void> => {
-  const user = req.adminUser!;
-  const sent = await sendNotificationEmail({
-    to: user.email,
-    recipientName: user.name || 'Administrator',
-    title: 'Test Email',
-    message: 'Your CareAI emails are working through Brevo.',
-    type: 'success',
-  });
+  const user = req.account!;
+  const { sent } = await sendTestEmail(user);
   if (!sent) {
     res.status(502).json({ error: 'Brevo could not send the email. Check the backend log.' });
     return;
@@ -737,5 +619,3 @@ router.post('/email/test', async (req: Request, res: Response): Promise<void> =>
 });
 
 export default router;
-
-

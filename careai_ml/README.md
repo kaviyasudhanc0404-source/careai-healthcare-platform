@@ -1,13 +1,14 @@
-# CareAI - ML Service
+# Nalvia - ML Service
 
-FastAPI service (port 5000) for skin-condition prediction and the RAG medical assistant. No TensorFlow or PyTorch: both models run with ONNX Runtime, and the service uses about 280 MB of memory.
+FastAPI service (port 5000) for skin-condition prediction, and for the search and file reading behind the assistant Nalan. The answers themselves are written by the backend. No TensorFlow or PyTorch: both models run with ONNX Runtime, and the service uses about 280 MB of memory.
 
 | File | Purpose |
 |---|---|
 | `main.py` | FastAPI app: routes, internal-key check, error format |
 | `skin_model.py` | Skin-condition model: image checks, prediction, confidence |
 | `skin_conditions.py` | Description, severity and advice for each of the 23 conditions |
-| `rag_service.py` | RAG pipeline: fastembed embeddings, MongoDB Atlas Vector Search, Groq LLM |
+| `rag_service.py` | Search in the medical library and in a patient's own documents: fastembed embeddings, MongoDB Atlas Vector Search |
+| `file_reader.py` | Text of the photos, PDFs, Word and text files that patients and doctors send to Nalan (pictures go to a Groq vision model) |
 | `models/skin_disease_model.onnx` | EfficientNet-B0 trained on DermNet (23 classes) |
 | `models/skin_classes.json` | Class names in the model's output order |
 | `models/embeddings/` | all-MiniLM-L6-v2 (ONNX), shipped with the app so cold starts need no download |
@@ -26,7 +27,7 @@ cp .env.example .env              # fill in the values
 fastapi dev main.py --port 5000   # API docs: http://localhost:5000/docs
 ```
 
-Without the model files `/api/predict` returns 503; without `GROQ_API_KEY` the RAG routes return 503.
+Without the model files `/api/predict` returns 503; without `MONGODB_VECTOR_URI` the search routes return 503; without `GROQ_API_KEY` photos and scanned PDFs cannot be read.
 
 ## Deploy (FastAPI Cloud)
 

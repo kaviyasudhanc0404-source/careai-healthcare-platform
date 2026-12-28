@@ -1,15 +1,23 @@
-import { lazy } from "react";
+import { Suspense, lazy } from "react";
+import { MotionConfig } from "framer-motion";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
-import Layout from "@/components/Layout";
+import { BrandLoader } from "@/components/brand/Logo";
+import { ConfirmHost } from "@/components/kit/confirm";
+import NotificationDropdown from "@/components/NotificationDropdown";
+import AdminNotificationBell from "@/components/admin/AdminNotificationBell";
+import PortalShell from "@/components/shell/PortalShell";
+import { useAdminNav, useDoctorNav, usePatientNav } from "@/components/shell/navigation";
+import PublicLayout from "@/components/site/PublicLayout";
 import RequireRole from "@/components/RequireRole";
 import Landing from "@/pages/Landing";
 
 // Every other page is downloaded only when it is first opened
 const Login = lazy(() => import("@/pages/auth/Login"));
 const Signup = lazy(() => import("@/pages/auth/Signup"));
+const ForgotPassword = lazy(() => import("@/pages/auth/ForgotPassword"));
 const About = lazy(() => import("@/pages/About"));
 const Features = lazy(() => import("@/pages/Features"));
 const Doctors = lazy(() => import("@/pages/Doctors"));
@@ -37,7 +45,6 @@ const DoctorRAGClinicalAssistant = lazy(() => import("@/pages/doctor/DoctorRAGCl
 const VideoConsultationRoom = lazy(() => import("@/components/video/VideoConsultationRoom"));
 const VideoConsultationSummary = lazy(() => import("@/components/video/VideoConsultationSummary"));
 
-const AdminLayout = lazy(() => import("@/components/admin/AdminLayout"));
 const AdminDashboard = lazy(() => import("@/pages/admin/AdminDashboard"));
 const DoctorManagement = lazy(() => import("@/pages/admin/DoctorManagement"));
 const PatientManagement = lazy(() => import("@/pages/admin/PatientManagement"));
@@ -50,74 +57,81 @@ const AdminSettings = lazy(() => import("@/pages/admin/AdminSettings"));
 const AdminCreation = lazy(() => import("@/pages/admin/AdminCreation"));
 
 const App = () => (
-  <AuthProvider>
-    <TooltipProvider>
-      <Sonner />
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Layout />}>
-            {/* Public */}
-            <Route index element={<Landing />} />
-            <Route path="login" element={<Login />} />
-            <Route path="signup" element={<Signup />} />
-            <Route path="about" element={<About />} />
-            <Route path="features" element={<Features />} />
-            <Route path="doctors" element={<Doctors />} />
-            <Route path="contact" element={<Contact />} />
-
-            {/* Patient */}
-            <Route element={<RequireRole roles={['patient']} />}>
-              <Route path="patient/dashboard" element={<PatientDashboard />} />
-              <Route path="patient/symptom-checker" element={<SymptomChecker />} />
-              <Route path="patient/doctors" element={<PatientDoctors />} />
-              <Route path="patient/doctor-profile/:id" element={<DoctorProfilePublic />} />
-              <Route path="patient/skin-prediction" element={<SkinPrediction />} />
-              <Route path="patient/appointments" element={<PatientAppointments />} />
-              <Route path="patient/health-log" element={<HealthLog />} />
-              <Route path="patient/medical-documents" element={<MedicalDocuments />} />
-              <Route path="patient/profile" element={<PatientProfile />} />
-            </Route>
-
-            {/* Doctor */}
-            <Route element={<RequireRole roles={['doctor']} />}>
-              <Route path="doctor/dashboard" element={<DoctorDashboard />} />
-              <Route path="doctor/profile" element={<DoctorProfile />} />
-              <Route path="doctor/availability" element={<DoctorAvailability />} />
-              <Route path="doctor/patients" element={<PatientRequests />} />
-              <Route path="doctor/appointments" element={<DoctorAppointments />} />
-              <Route path="doctor/consultation-logs" element={<ConsultationLogs />} />
-              <Route path="doctor/symptom-checker" element={<DoctorRAGClinicalAssistant />} />
-            </Route>
-
-            {/* Video consultation (patient or doctor of the appointment) */}
-            <Route element={<RequireRole roles={['patient', 'doctor']} />}>
-              <Route path="video-consultation/:appointmentId" element={<VideoConsultationRoom />} />
-              <Route path="video-consultation/summary/:appointmentId" element={<VideoConsultationSummary />} />
-            </Route>
-
-            {/* Admin */}
-            <Route element={<RequireRole roles={['admin']} />}>
-              <Route path="admin" element={<AdminLayout />}>
-                <Route index element={<Navigate to="dashboard" replace />} />
-                <Route path="dashboard" element={<AdminDashboard />} />
-                <Route path="doctors" element={<DoctorManagement />} />
-                <Route path="patients" element={<PatientManagement />} />
-                <Route path="appointments" element={<AppointmentManagement />} />
-                <Route path="ratings" element={<AdminRatings />} />
-                <Route path="notifications" element={<NotificationCenter />} />
-                <Route path="reports" element={<ReportsAnalytics />} />
-                <Route path="profile" element={<AdminProfile />} />
-                <Route path="settings" element={<AdminSettings />} />
-                <Route path="create-admin" element={<AdminCreation />} />
+  <MotionConfig reducedMotion="user">
+    <AuthProvider>
+      <TooltipProvider>
+        <Sonner />
+        <ConfirmHost />
+        <BrowserRouter>
+          <Suspense fallback={<BrandLoader full />}>
+            <Routes>
+              <Route element={<PublicLayout />}>
+                <Route index element={<Landing />} />
+                <Route path="about" element={<About />} />
+                <Route path="features" element={<Features />} />
+                <Route path="doctors" element={<Doctors />} />
+                <Route path="contact" element={<Contact />} />
+                <Route path="*" element={<NotFound />} />
               </Route>
-            </Route>
+              <Route path="login" element={<Login />} />
+              <Route path="signup" element={<Signup />} />
+              <Route path="forgot-password" element={<ForgotPassword />} />
 
-            <Route path="*" element={<NotFound />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </TooltipProvider>
-  </AuthProvider>
+              <Route element={<RequireRole roles={['patient']} />}>
+                <Route path="patient" element={<PortalShell useNav={usePatientNav} bell={<NotificationDropdown />} />}>
+                  <Route index element={<Navigate to="dashboard" replace />} />
+                  <Route path="dashboard" element={<PatientDashboard />} />
+                  <Route path="symptom-checker" element={<SymptomChecker />} />
+                  <Route path="doctors" element={<PatientDoctors />} />
+                  <Route path="doctor-profile/:id" element={<DoctorProfilePublic />} />
+                  <Route path="skin-prediction" element={<SkinPrediction />} />
+                  <Route path="appointments" element={<PatientAppointments />} />
+                  <Route path="health-log" element={<HealthLog />} />
+                  <Route path="medical-documents" element={<MedicalDocuments />} />
+                  <Route path="profile" element={<PatientProfile />} />
+                </Route>
+              </Route>
+
+              <Route element={<RequireRole roles={['doctor']} />}>
+                <Route path="doctor" element={<PortalShell useNav={useDoctorNav} bell={<NotificationDropdown />} />}>
+                  <Route index element={<Navigate to="dashboard" replace />} />
+                  <Route path="dashboard" element={<DoctorDashboard />} />
+                  <Route path="profile" element={<DoctorProfile />} />
+                  <Route path="availability" element={<DoctorAvailability />} />
+                  <Route path="patients" element={<PatientRequests />} />
+                  <Route path="appointments" element={<DoctorAppointments />} />
+                  <Route path="consultation-logs" element={<ConsultationLogs />} />
+                  <Route path="symptom-checker" element={<DoctorRAGClinicalAssistant />} />
+                </Route>
+              </Route>
+
+              {/* Video consultation (patient or doctor of the appointment), full screen */}
+              <Route element={<RequireRole roles={['patient', 'doctor']} />}>
+                <Route path="video-consultation/:appointmentId" element={<VideoConsultationRoom />} />
+                <Route path="video-consultation/summary/:appointmentId" element={<VideoConsultationSummary />} />
+              </Route>
+
+              <Route element={<RequireRole roles={['admin']} />}>
+                <Route path="admin" element={<PortalShell useNav={useAdminNav} bell={<AdminNotificationBell />} />}>
+                  <Route index element={<Navigate to="dashboard" replace />} />
+                  <Route path="dashboard" element={<AdminDashboard />} />
+                  <Route path="doctors" element={<DoctorManagement />} />
+                  <Route path="patients" element={<PatientManagement />} />
+                  <Route path="appointments" element={<AppointmentManagement />} />
+                  <Route path="ratings" element={<AdminRatings />} />
+                  <Route path="notifications" element={<NotificationCenter />} />
+                  <Route path="reports" element={<ReportsAnalytics />} />
+                  <Route path="profile" element={<AdminProfile />} />
+                  <Route path="settings" element={<AdminSettings />} />
+                  <Route path="create-admin" element={<AdminCreation />} />
+                </Route>
+              </Route>
+            </Routes>
+          </Suspense>
+        </BrowserRouter>
+      </TooltipProvider>
+    </AuthProvider>
+  </MotionConfig>
 );
 
 export default App;

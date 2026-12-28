@@ -94,7 +94,7 @@ Confirms Decision
 ## 🎨 UI Components
 
 ### 1. DoctorReviewModal (Admin-side)
-**Location:** `CARE_AI/src/components/DoctorReviewModal.tsx`
+**Location:** `careai_frontend/src/components/DoctorReviewModal.tsx`
 
 **Features:**
 - **Profile Review Section:**
@@ -126,7 +126,7 @@ Confirms Decision
 - Clear error messages
 
 ### 2. DoctorApprovalStatus Banner (Doctor-side)
-**Location:** `CARE_AI/src/components/DoctorApprovalStatus.tsx`
+**Location:** `careai_frontend/src/components/DoctorApprovalStatus.tsx`
 
 **Updated States:**
 - **🟠 Profile Incomplete:** Lists all 9 required fields
@@ -134,7 +134,7 @@ Confirms Decision
 - **🔴 Account Blocked:** "Contact support"
 
 ### 3. Admin Dashboard Enhancements
-**Location:** `CARE_AI/src/pages/admin/DoctorManagement.tsx`
+**Location:** `careai_frontend/src/pages/admin/DoctorManagement.tsx`
 
 **Changes:**
 - "Approve" button → "Review Profile" button
@@ -146,51 +146,14 @@ Confirms Decision
 
 ## 📧 Email Notifications
 
-### Approval Email
-```
-Subject: Congratulations! Your Doctor Profile Has Been Approved
+The doctor gets the decision by email and as an in-app notification, with the same title and text.
+Both are written in the approve route of `careai_backend/src/routes/admin.ts` and sent with
+`sendNoticeEmail` (see [EMAIL_SETUP.md](EMAIL_SETUP.md)).
 
-Dear Dr. [Name],
-
-Great news! Your CareAI doctor profile has been reviewed and approved 
-by our admin team.
-
-You can now:
-✓ Be visible to patients on the platform
-✓ Receive appointment requests
-✓ Start providing consultations
-✓ Build your practice on CareAI
-
-[Admin Note: {optional message}]
-
-Please ensure your profile information is always up-to-date and 
-maintain the highest standards of patient care.
-
-Best regards,
-CareAI Team
-```
-
-### Disapproval Email
-```
-Subject: Profile Approval Update - Action Required
-
-Dear Dr. [Name],
-
-Your CareAI doctor profile has been reviewed by our admin team.
-
-Unfortunately, we are unable to approve your profile at this time.
-
-Reason:
-{admin reason - required}
-
-Please review your profile information and make the necessary 
-corrections. You can update your profile and resubmit for review.
-
-If you have any questions, please contact our support team.
-
-Best regards,
-CareAI Team
-```
+| Decision | Title | Reason |
+|---|---|---|
+| Approved | Your doctor profile is approved | optional note |
+| Not approved | Your doctor profile needs changes | required |
 
 ---
 

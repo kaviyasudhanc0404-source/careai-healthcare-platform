@@ -1,5 +1,5 @@
 import { createWorker } from 'tesseract.js';
-import { apiFetch } from '@/lib/api';
+import { ApiError, apiFetch } from '@/lib/api';
 
 export interface ExtractedMedicalData {
   diagnoses: string[];
@@ -23,7 +23,7 @@ export async function extractTextFromImage(
   onProgress?: (progress: OCRProgress) => void
 ): Promise<string> {
   const worker = await createWorker('eng', 1, {
-    logger: (m: any) => {
+    logger: (m: OCRProgress) => {
       if (onProgress && m.status && m.progress !== undefined) {
         onProgress({
           status: m.status,
@@ -147,56 +147,27 @@ export function parseMedicalData(text: string): ExtractedMedicalData {
   return data;
 }
 
-/**
- * Enhanced parsing using Groq AI for better accuracy
- */
-export async function enhancedParsing(
-  extractedText: string,
-  basicData: ExtractedMedicalData
-): Promise<ExtractedMedicalData> {
-  try {
-    const response = await apiFetch<{
-      success: boolean;
-      data: ExtractedMedicalData;
-    }>('/api/rag/parse-medical-document', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        text: extractedText,
-        basicParsing: basicData
-      })
-    });
-
-    if (response.success && response.data) {
-      return response.data;
-    }
-
-    return basicData;
-  } catch (error) {
-    console.error('Enhanced parsing failed, using basic parsing:', error);
-    return basicData;
-  }
+interface ServerReading {
+  text: string;
+  /** Null when the text could be read but not sorted */
+  data: ExtractedMedicalData | null;
 }
 
-/**
- * Complete OCR and parsing pipeline
- */
-export async function analyzeDocument(
-  imageFile: File,
-  onProgress?: (progress: OCRProgress) => void
-): Promise<ExtractedMedicalData> {
-  // Step 1: Extract text
-  onProgress?.({ status: 'Extracting text...', progress: 0.3 });
-  const extractedText = await extractTextFromImage(imageFile, onProgress);
+/** Reads a photo of a document on the server; when that is not possible, the browser reads it */
+export async function analyzeDocument(imageFile: File, onProgress?: (progress: OCRProgress) => void): Promise<ExtractedMedicalData> {
+  try {
+    const body = new FormData();
+    body.append('file', imageFile);
+    const { text, data } = await apiFetch<ServerReading>('/api/rag/parse-medical-document', { method: 'POST', body });
+    return data ?? parseMedicalData(text);
+  } catch (error) {
+    // 4xx: the file itself is the problem, and the message says what is wrong with it
+    if (error instanceof ApiError && error.status < 500) throw error;
+    console.error('The server could not read the photo, reading it here:', error);
+  }
 
-  // Step 2: Basic parsing
-  onProgress?.({ status: 'Parsing medical data...', progress: 0.7 });
-  const basicData = parseMedicalData(extractedText);
-
-  // Step 3: Enhanced parsing with AI
-  onProgress?.({ status: 'AI enhancement...', progress: 0.9 });
-  const enhancedData = await enhancedParsing(extractedText, basicData);
-
-  onProgress?.({ status: 'Complete', progress: 1.0 });
-  return enhancedData;
+  const text = await extractTextFromImage(imageFile, onProgress);
+  onProgress?.({ status: 'AI', progress: 0.9 });
+  const sorted = await apiFetch<ServerReading>('/api/rag/parse-medical-document', { method: 'POST', body: JSON.stringify({ text }) }).catch(() => null);
+  return sorted?.data ?? parseMedicalData(text);
 }

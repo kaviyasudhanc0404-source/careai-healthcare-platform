@@ -12,44 +12,51 @@ declare global {
   namespace Express {
     interface Request {
       auth?: AuthPayload;
-      /** Set by requireAdmin */
-      adminUser?: IUser;
+      /** The signed-in account, set by requireAuth */
+      account?: IUser;
     }
   }
 }
 
-export function requireAuth(req: Request, res: Response, next: NextFunction) {
+export const signToken = (user: IUser) => jwt.sign({ userId: user.id, role: user.role }, env.jwtSecret, { expiresIn: '7d' });
+
+/**
+ * A valid token AND an account that still exists. Tokens from before the last password
+ * change, or of a deleted account, stop working at once. Sets req.auth and req.account.
+ */
+export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const header = req.headers.authorization;
   const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
   if (!token) return res.status(401).json({ message: 'Missing token' });
+
+  let payload: AuthPayload & { iat: number };
   try {
-    const payload = jwt.verify(token, env.jwtSecret) as AuthPayload;
-    req.auth = payload;
-    next();
+    payload = jwt.verify(token, env.jwtSecret) as typeof payload;
   } catch {
     return res.status(401).json({ message: 'Invalid token' });
   }
+
+  try {
+    const user = await User.findById(payload.userId).select('-passwordHash');
+    // Tokens carry whole seconds, so compare whole seconds
+    const changedAt = Math.floor((user?.passwordChangedAt?.getTime() ?? 0) / 1000);
+    if (!user || payload.iat < changedAt) {
+      return res.status(401).json({ message: 'Your session has ended. Please sign in again.' });
+    }
+    req.auth = payload;
+    req.account = user;
+  } catch {
+    return res.status(500).json({ message: 'Server error' });
+  }
+  next();
 }
 
-/**
- * Admin-only routes: a valid token AND an active admin account in the database
- * (so a blocked or demoted admin loses access immediately). Sets req.adminUser.
- */
+/** Admin-only routes: a blocked or demoted admin loses access immediately */
 export function requireAdmin(req: Request, res: Response, next: NextFunction) {
-  requireAuth(req, res, async () => {
-    try {
-      const user = await User.findById(req.auth!.userId).select('-passwordHash');
-      if (!user || user.role !== 'admin' || user.isBlocked) {
-        return res.status(403).json({ message: 'Admin access required' });
-      }
-      req.adminUser = user;
-      next();
-    } catch {
-      res.status(500).json({ message: 'Server error' });
+  return requireAuth(req, res, () => {
+    if (req.account!.role !== 'admin' || req.account!.isBlocked) {
+      return res.status(403).json({ message: 'Admin access required' });
     }
+    next();
   });
 }
-
-
-
-

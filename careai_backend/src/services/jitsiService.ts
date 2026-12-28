@@ -95,7 +95,7 @@ const JITSI_UI_CONFIG = {
 export function generateJitsiRoomId(appointmentId: string): string {
   const uniqueId = uuidv4().replace(/-/g, '').substring(0, 8);
   const timestamp = Date.now().toString(36);
-  return `careai-${appointmentId}-${uniqueId}-${timestamp}`;
+  return `nalvia-${appointmentId}-${uniqueId}-${timestamp}`;
 }
 
 /**
@@ -104,7 +104,7 @@ export function generateJitsiRoomId(appointmentId: string): string {
 export function generateJitsiRoomName(doctorName: string, patientName: string): string {
   const sanitize = (name: string) => name.replace(/[^a-zA-Z0-9]/g, '').substring(0, 10);
   const randomSuffix = crypto.randomBytes(3).toString('hex');
-  return `CareAI_${sanitize(doctorName)}_${sanitize(patientName)}_${randomSuffix}`;
+  return `Nalvia_${sanitize(doctorName)}_${sanitize(patientName)}_${randomSuffix}`;
 }
 
 export function isJaasConfigured(): boolean {

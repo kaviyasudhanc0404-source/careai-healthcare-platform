@@ -6,6 +6,7 @@ import { Appointment } from '../models/Appointment.js';
 import { User } from '../models/User.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import { notifyNewRating } from '../services/notificationService.js';
+import { updateDoctorRating } from '../services/ratingService.js';
 import { getSettings } from '../services/settingsService.js';
 
 const router = Router();
@@ -170,17 +171,5 @@ router.get('/can-rate/:appointmentId', requireAuth, async (req, res) => {
     res.status(500).json({ message: 'Server error' });
   }
 });
-
-/** Recalculate a doctor's average rating and rating count from the ratings collection */
-export async function updateDoctorRating(doctorId: string) {
-  const [stats] = await Rating.aggregate([
-    { $match: { doctor: new mongoose.Types.ObjectId(doctorId) } },
-    { $group: { _id: null, avgRating: { $avg: '$rating' }, count: { $sum: 1 } } },
-  ]);
-  await Doctor.findByIdAndUpdate(doctorId, {
-    rating: stats ? Math.round(stats.avgRating * 10) / 10 : 0,
-    ratingCount: stats?.count ?? 0,
-  });
-}
 
 export default router;

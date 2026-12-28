@@ -20,7 +20,7 @@ async function main() {
   const res = await fetch(url);
   console.log(res.ok ? `✅ Photo URL works (${res.headers.get('content-type')})` : `❌ Photo URL failed (HTTP ${res.status})`);
 
-  await deleteAvatar(testId);
+  await deleteAvatar(url);
   console.log('✅ Delete OK');
 }
 

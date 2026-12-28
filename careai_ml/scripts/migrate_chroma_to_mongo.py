@@ -35,7 +35,7 @@ def main():
         print(f"❌ ChromaDB folder not found: {CHROMA_PATH}")
         return 1
 
-    rag_service.initialize(os.getenv('GROQ_API_KEY', ''), auto_index_knowledge=False)
+    rag_service.initialize(auto_index_knowledge=False)
 
     client = chromadb.PersistentClient(path=CHROMA_PATH)
     total_knowledge = total_user_docs = 0

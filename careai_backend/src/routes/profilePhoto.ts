@@ -2,7 +2,7 @@ import express, { Response } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { singleFileUpload } from '../middleware/upload.js';
 import { User } from '../models/User.js';
-import { deleteAvatar, isCloudinaryConfigured, uploadAvatar } from '../lib/cloudinary.js';
+import { deleteAvatar, isCloudinaryConfigured, isSamePhoto, uploadAvatar } from '../lib/cloudinary.js';
 
 /**
  * Profile photo of the logged-in user - the same routes for admin, doctor and patient.
@@ -26,9 +26,11 @@ router.put('/', requireAuth, uploadPhoto, async (req, res) => {
     const avatar = await uploadAvatar(userId, req.file.buffer);
     const updated = await User.updateOne({ _id: userId }, { $set: { avatar } });
     if (!updated.matchedCount) {
-      await deleteAvatar(userId).catch(() => undefined); // account is gone - don't keep its photo
+      await deleteAvatar(avatar).catch(() => undefined); // account is gone - don't keep its photo
       return res.status(404).json({ message: 'User not found' });
     }
+    const old = req.account!.avatar;
+    if (!isSamePhoto(avatar, old)) await deleteAvatar(old).catch((err) => console.error('Old photo was not deleted:', err?.message || err));
     res.json({ avatar, message: 'Profile photo updated' });
   } catch (err: any) {
     // Cloudinary answers 400 when the bytes are not a real image
@@ -41,10 +43,9 @@ router.put('/', requireAuth, uploadPhoto, async (req, res) => {
 router.delete('/', requireAuth, async (req, res) => {
   if (!isCloudinaryConfigured()) return storageUnavailable(res);
 
-  const userId = req.auth!.userId;
   try {
-    await deleteAvatar(userId);
-    await User.updateOne({ _id: userId }, { $set: { avatar: '' } });
+    await deleteAvatar(req.account!.avatar);
+    await User.updateOne({ _id: req.account!._id }, { $set: { avatar: '' } });
     res.json({ avatar: '', message: 'Profile photo removed' });
   } catch (err: any) {
     console.error('Profile photo delete failed:', err?.message || err);

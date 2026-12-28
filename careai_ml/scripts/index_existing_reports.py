@@ -58,7 +58,7 @@ def main():
         print("❌ MONGO_URI in careai_backend/.env must point to MongoDB Atlas")
         return 1
 
-    rag_service.initialize(os.getenv('GROQ_API_KEY', ''))
+    rag_service.initialize()
     app_db = MongoClient(app_uri).get_default_database()
 
     users = docs = chunks = 0

@@ -3,12 +3,13 @@ import { signInWithPopup } from 'firebase/auth';
 import { auth, googleProvider } from '@/firebase';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { Loader2 } from '@/components/icons';
+import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 
 interface GoogleAuthButtonProps {
   role: 'patient' | 'doctor';
   mode?: 'login' | 'signup';
-  onSuccess?: (user: any) => void;
 }
 
 const GoogleIcon: React.FC = () => (
@@ -32,7 +33,7 @@ const GoogleIcon: React.FC = () => (
   </svg>
 );
 
-const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({ role, mode = 'login', onSuccess }) => {
+const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({ role, mode = 'login' }) => {
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
   const { loginWithGoogle } = useAuth();
@@ -43,38 +44,21 @@ const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({ role, mode = 'login
       const result = await signInWithPopup(auth, googleProvider);
       const user = await loginWithGoogle(await result.user.getIdToken(), role);
 
-      toast.success(mode === 'signup' ? 'Account created!' : 'Welcome back!', {
-        description: `Successfully signed in with Google as ${user.name}`,
-      });
-      onSuccess?.(user);
+      toast.success(mode === 'signup' ? 'Account created' : 'Welcome back', { description: `Signed in as ${user.name}` });
       navigate(`/${user.role}/dashboard`);
-    } catch (error: any) {
+    } catch (error) {
       console.error('Google auth error:', error);
-      toast.error('Authentication failed', { description: error.message || 'Failed to sign in with Google. Please try again.' });
+      toast.error('Google sign-in did not work', { description: (error as Error).message || 'Try again, or use your email.' });
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <button
-      type="button"
-      onClick={handleGoogleAuth}
-      disabled={isLoading}
-      className="w-full flex items-center justify-center gap-3 px-4 py-3 border-2 border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-md transition-all duration-200 text-sm font-medium text-slate-700 dark:text-slate-200 disabled:opacity-50 disabled:cursor-not-allowed"
-    >
-      {isLoading ? (
-        <>
-          <div className="animate-spin rounded-full h-5 w-5 border-2 border-slate-400 border-t-transparent"></div>
-          <span>Connecting...</span>
-        </>
-      ) : (
-        <>
-          <GoogleIcon />
-          <span>{mode === 'signup' ? 'Sign up with Google' : 'Continue with Google'}</span>
-        </>
-      )}
-    </button>
+    <Button type="button" variant="outline" size="lg" className="w-full" onClick={handleGoogleAuth} disabled={isLoading}>
+      {isLoading ? <Loader2 className="animate-spin" /> : <GoogleIcon />}
+      {isLoading ? 'Connecting' : 'Continue with Google'}
+    </Button>
   );
 };
 

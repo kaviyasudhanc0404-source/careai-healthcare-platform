@@ -7,7 +7,7 @@ This feature allows patients to upload medical documents (prescriptions, lab rep
 ## 🏗️ Architecture
 
 ```
-User Upload → Tesseract OCR → Data Extraction → Groq AI Enhancement → 
+User Upload → Vision model on the server (Tesseract in the browser as fallback) → Sorting by AI → 
 MongoDB Storage → Atlas Vector Search → RAG Retrieval → Chatbot Context
 ```
 
@@ -15,24 +15,22 @@ MongoDB Storage → Atlas Vector Search → RAG Retrieval → Chatbot Context
 
 ### Frontend Components
 
-#### 1. **OCR Service** (`CARE_AI/src/services/ocrService.ts`)
-- **extractTextFromImage()**: Uses Tesseract.js to extract text from images
-- **parseMedicalData()**: Regex-based extraction of diagnoses, medications, allergies, lab results
-- **enhancedParsing()**: AI-powered parsing using Groq API for better accuracy
-- **analyzeDocument()**: Complete pipeline combining OCR + parsing
+#### 1. **OCR Service** (`careai_frontend/src/services/ocrService.ts`)
+- **analyzeDocument()**: Sends the photo to `POST /api/rag/parse-medical-document`, which reads and sorts it
+- **extractTextFromImage()**: Tesseract.js in the browser, used only when the server cannot read
+- **parseMedicalData()**: Regex-based sorting, used only when the AI cannot sort
 
-#### 2. **Medical Documents Page** (`CARE_AI/src/pages/patient/MedicalDocuments.tsx`)
+#### 2. **Medical Documents Page** (`careai_frontend/src/pages/patient/MedicalDocuments.tsx`)
 - Upload interface with drag-and-drop support
 - Real-time OCR progress indicator
 - Preview of extracted data (diagnoses, medications, allergies, lab results)
 - Document history with delete functionality
-- Integrated with PatientSidebar navigation
+- Reached from the bottom dock and "Jump to page"
 
-#### 3. **Navigation Update** (`CARE_AI/src/components/patient/PatientSidebar.tsx`)
-- Added "Medical Documents" menu item with FileText icon
-- Positioned between "Health Log" and "Profile"
+#### 3. **Navigation Update** (`careai_frontend/src/components/shell/navigation.ts`)
+- The page is listed there once; the dock and the page finder read it from there
 
-#### 4. **Route Configuration** (`CARE_AI/src/App.tsx`)
+#### 4. **Route Configuration** (`careai_frontend/src/App.tsx`)
 - Added route: `/patient/medical-documents`
 - Imported MedicalDocuments component
 
@@ -73,9 +71,9 @@ uploadedDocuments: [{
 
 ### Upload Flow
 1. **User uploads image** (JPG/PNG/WebP, max 10MB)
-2. **Tesseract OCR** extracts text from image
-3. **Regex parsing** extracts medical entities
-4. **Groq AI enhancement** improves extraction accuracy
+2. **A vision model** on the server copies the text (`careai_ml/file_reader.py`)
+3. **The AI sorts it** into diagnoses, medicines, results and allergies (`services/reportParser.ts`)
+4. **Tesseract and regex** in the browser take over when the server cannot do this
 5. **User reviews** extracted data before saving
 6. **MongoDB storage**:
    - Adds to `uploadedDocuments` array
@@ -170,7 +168,7 @@ GROQ_API_KEY=your_groq_api_key
 
 1. **Start all services**:
    ```powershell
-   .\start-services.ps1
+   .\careai_backend\scripts\start-services.ps1
    ```
 
 2. **Navigate to Medical Documents**:

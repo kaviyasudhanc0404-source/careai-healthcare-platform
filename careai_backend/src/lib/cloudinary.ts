@@ -66,11 +66,19 @@ export async function uploadAvatar(userId: string, image: Buffer): Promise<strin
   });
 }
 
-/** Permanently deletes the user's photo (no error if they have none) */
-export async function deleteAvatar(userId: string): Promise<void> {
+/** ".../upload/f_auto,q_auto/v1712/nalvia/avatars/<userId>" -> "nalvia/avatars/<userId>" */
+const idFromUrl = (url: string) => url.match(/\/v\d+\/([^?]+?)(?:\.\w+)?(?:\?|$)/)?.[1];
+
+/** Permanently deletes a stored photo by its URL (photos from Google and generated ones are not ours: nothing happens) */
+export async function deleteAvatar(url: string | undefined): Promise<void> {
+  const id = isCloudinaryUrl(url) && idFromUrl(url!);
+  if (!id) return;
   ensureConfigured();
-  await cloudinary.uploader.destroy(avatarId(userId), { resource_type: 'image', invalidate: true });
+  await cloudinary.uploader.destroy(id, { resource_type: 'image', invalidate: true });
 }
+
+/** A new upload replaces the old photo, unless the old one was stored under another folder */
+export const isSamePhoto = (a: string, b: string | undefined) => Boolean(b) && idFromUrl(a) === idFromUrl(b!);
 
 export async function checkCloudinaryConnection(): Promise<boolean> {
   if (!isCloudinaryConfigured()) {

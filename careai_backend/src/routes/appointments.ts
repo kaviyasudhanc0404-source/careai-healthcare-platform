@@ -1,5 +1,4 @@
 import { Router, Request, Response } from 'express';
-import crypto from 'crypto';
 import mongoose from 'mongoose';
 import { Appointment, DOCTOR_WITH_USER, appointmentStart } from '../models/Appointment.js';
 import { Doctor } from '../models/Doctor.js';
@@ -7,15 +6,16 @@ import { User } from '../models/User.js';
 import { Rating } from '../models/Rating.js';
 import { requireAuth } from '../middleware/auth.js';
 import { env } from '../config/env.js';
-import { sendEmail, isEmailConfigured } from '../lib/brevoMail.js';
+import { CODE_MAX_ATTEMPTS, codeExpiry, codeMatches, hashCode, maskEmail, newCode } from '../lib/codes.js';
 import { notifyNewAppointment, notifyUsers } from '../services/notificationService.js';
 import {
   APPOINTMENT_PARTIES,
   createVideoSession,
   findVideoSession,
   rescheduleVideoSession,
+  visitParties,
 } from '../services/videoSessionService.js';
-import { sendVideoBookingConfirmation } from '../services/videoEmailService.js';
+import { sendVideoVisitBooked, sendVisitCode } from '../services/emails.js';
 import { getSettings } from '../services/settingsService.js';
 import {
   ACTIVE_STATUSES,
@@ -31,10 +31,6 @@ import {
 import { clinicNow, isValidDate, isValidTime } from '../lib/clinicTime.js';
 
 const router = Router();
-
-const OTP_TTL_MS = 10 * 60 * 1000;
-const OTP_MAX_ATTEMPTS = 5;
-const hashOtp = (otp: string) => crypto.createHash('sha256').update(otp).digest('hex');
 
 /** BookingErrors carry their own status; anything else is logged as a 500 */
 function sendError(res: Response, error: unknown, context: string) {
@@ -306,17 +302,8 @@ router.put('/:id/accept', requireAuth, async (req, res) => {
     if (appt.consultationType === 'video' && !(await findVideoSession(String(appt._id)))) {
       try {
         await createVideoSession(appt);
-        const patient = appt.patient as any;
-        const doctorUser = (appt.doctor as any)?.user;
-        const recipients = [
-          { to: patient?.email || appt.patientEmail, recipientName: patient?.name || appt.patientName },
-          { to: doctorUser?.email, recipientName: `Dr. ${doctorName}` },
-        ];
-        for (const { to, recipientName } of recipients) {
-          if (to) {
-            await sendVideoBookingConfirmation({ to, recipientName, doctorName, date: appt.preferredDate, time: appt.preferredTime });
-          }
-        }
+        const { doctor, patient, visit } = visitParties(appt);
+        for (const person of [patient, doctor]) await sendVideoVisitBooked(person, visit);
       } catch (videoError) {
         console.error('Error creating video consultation session:', videoError);
       }
@@ -469,73 +456,20 @@ router.post('/:id/generate-otp', requireAuth, async (req, res) => {
       return res.status(400).json({ message: 'Only confirmed appointments can be verified' });
     }
 
-    // 6-digit OTP from a secure random source; only its hash is stored
-    const otp = crypto.randomInt(100000, 1000000).toString();
-    appt.verificationOTP = hashOtp(otp);
-    appt.otpExpiresAt = new Date(Date.now() + OTP_TTL_MS);
+    const otp = newCode();
+    appt.verificationOTP = hashCode(otp);
+    appt.otpExpiresAt = codeExpiry();
     appt.otpAttempts = 0;
     await appt.save();
-    
-    let emailSent = false;
-    let emailError: string | null = null;
 
-    // Send email if configured and email is available
-    if (isEmailConfigured() && appt.patientEmail) {
-      const result = await sendEmail({
-        to: appt.patientEmail,
-        toName: appt.patientName,
-        subject: 'CareAI - Appointment Verification OTP',
-        text: `Hello ${appt.patientName},\n\nYour CareAI appointment verification OTP is: ${otp}\nThis OTP is valid for 10 minutes. Please provide it to your doctor to complete verification.\n\nDo not share this code with anyone.`,
-        html: `
-          <div style="font-family: -apple-system, Segoe UI, Roboto, Arial; background:#ffffff; margin:0; padding:0;">
-            <div style="display:none; max-height:0; overflow:hidden; opacity:0;">Your CareAI verification code: ${otp}</div>
-            <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#f8fafc; padding:24px 0;">
-              <tr>
-                <td align="center">
-                  <table role="presentation" cellpadding="0" cellspacing="0" width="600" style="background:#ffffff; border:1px solid #e5e7eb; border-radius:12px; padding:0;">
-                    <tr>
-                      <td style="padding:20px 24px; border-bottom:1px solid #f1f5f9;">
-                        <div style="font-weight:700; font-size:18px; color:#0ea5e9;">CareAI</div>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td style="padding:20px 24px;">
-                        <h2 style="margin:0 0 8px; color:#0ea5e9; font-size:20px;">Appointment Verification</h2>
-                        <p style="margin:8px 0; color:#0f172a;">Hello ${appt.patientName},</p>
-                        <p style="margin:8px 0; color:#0f172a;">Your appointment verification OTP is:</p>
-                        <div style="background-color:#f0f9ff; padding:20px; text-align:center; border-radius:8px; margin:16px 0; border:1px solid #e0f2fe;">
-                          <div style="color:#0ea5e9; font-size:36px; font-weight:700; letter-spacing:6px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;">${otp}</div>
-                        </div>
-                        <p style="margin:8px 0; color:#0f172a;"><strong>This OTP is valid for 10 minutes.</strong></p>
-                        <p style="margin:8px 0; color:#0f172a;">Please provide this OTP to your doctor to complete the appointment verification.</p>
-                        <p style="margin:8px 0; color:#dc2626; font-size:12px;">⚠️ Do not share this OTP with anyone except your doctor.</p>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td style="padding:16px 24px; border-top:1px solid #f1f5f9;">
-                        <p style="margin:0; color:#64748b; font-size:12px;">This is an automated message from CareAI. Please do not reply to this email.</p>
-                      </td>
-                    </tr>
-                  </table>
-                  <div style="color:#94a3b8; font-size:12px; margin-top:12px;">© ${new Date().getFullYear()} CareAI</div>
-                </td>
-              </tr>
-            </table>
-          </div>
-        `
-      });
-
-      emailSent = result.sent;
-      emailError = result.error ?? null;
-    }
-    
-    res.json({ 
-      message: emailSent ? 'OTP sent to patient email address' : (env.nodeEnv === 'production' ? 'Email send failed. Please check email configuration.' : 'OTP generated (Email not configured)'),
-      email: appt.patientEmail ? appt.patientEmail.replace(/(.{2})(.*)(@.*)/, '$1***$3') : 'Not available',
+    const { sent: emailSent, error: emailError = null } = await sendVisitCode({ email: appt.patientEmail, name: appt.patientName }, otp);
+    const devOtp = !emailSent && env.nodeEnv !== 'production' ? otp : undefined;
+    res.json({
+      message: emailSent ? 'Code sent to the patient by email' : devOtp ? 'Code created, but the email was not sent' : 'The email could not be sent. Please try again.',
+      email: appt.patientEmail ? maskEmail(appt.patientEmail) : 'Not available',
       emailSent,
       emailError,
-      // Return OTP for testing when email is not sent and not in production
-      otp: !emailSent && env.nodeEnv !== 'production' ? otp : undefined
+      otp: devOtp, // never in production
     });
   } catch (e) {
     sendError(res, e, 'Error generating OTP');
@@ -555,11 +489,9 @@ router.post('/:id/verify-otp', requireAuth, async (req, res) => {
     if (!appt.otpExpiresAt || appt.otpExpiresAt < new Date()) {
       return res.status(400).json({ message: 'OTP has expired. Please generate a new one.' });
     }
-    const expected = Buffer.from(appt.verificationOTP, 'hex');
-    const given = Buffer.from(hashOtp(otp), 'hex');
-    if (!/^\d{6}$/.test(otp) || !crypto.timingSafeEqual(expected, given)) {
+    if (!codeMatches(otp, appt.verificationOTP)) {
       appt.otpAttempts = (appt.otpAttempts || 0) + 1;
-      const left = OTP_MAX_ATTEMPTS - appt.otpAttempts;
+      const left = CODE_MAX_ATTEMPTS - appt.otpAttempts;
       if (left <= 0) {
         // Too many wrong tries: the code is burnt, a new one must be sent
         appt.verificationOTP = undefined;

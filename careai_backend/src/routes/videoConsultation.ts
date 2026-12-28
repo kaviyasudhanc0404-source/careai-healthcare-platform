@@ -23,9 +23,10 @@ import {
   getOrCreateVideoSession,
   requireVideoSession,
   getParticipant,
+  visitParties,
   sendVideoError
 } from '../services/videoSessionService.js';
-import { sendVideoConsultationEnded } from '../services/videoEmailService.js';
+import { sendVideoVisitEnded } from '../services/emails.js';
 
 const router = Router();
 
@@ -240,31 +241,8 @@ router.post('/end/:appointmentId', requireAuth, async (req, res) => {
       ...(cancellationReason && { declineReason: cancellationReason })
     });
 
-    // Notify both parties
-    try {
-      const doctorName = appointment?.doctor?.user?.name || 'Doctor';
-      const patientName = appointment?.patient?.name || 'Patient';
-      const recipients = [
-        { to: appointment?.doctor?.user?.email, recipientName: doctorName },
-        { to: appointment?.patient?.email, recipientName: patientName }
-      ];
-
-      for (const { to, recipientName } of recipients) {
-        if (!to) continue;
-        await sendVideoConsultationEnded({
-          to,
-          recipientName,
-          patientName,
-          doctorName,
-          date: appointment.preferredDate,
-          time: appointment.preferredTime,
-          duration,
-          status
-        });
-      }
-    } catch (emailError) {
-      console.error('Failed to send end call notifications:', emailError);
-    }
+    const { doctor, patient, visit } = visitParties(appointment);
+    for (const person of [doctor, patient]) await sendVideoVisitEnded(person, visit, duration, status);
 
     return res.json({ message: `Consultation ${status}`, session, duration });
   } catch (error) {

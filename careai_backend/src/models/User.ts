@@ -8,6 +8,8 @@ export interface IUser extends Document {
   email: string;
   username?: string;
   passwordHash: string;
+  /** Sessions started before this moment are no longer valid */
+  passwordChangedAt?: Date;
   role: UserRole;
   superAdmin?: boolean;
   avatar?: string;
@@ -33,6 +35,7 @@ const UserSchema = new Schema<IUser>(
   email: { type: String, required: true, unique: true, index: true },
   username: { type: String, required: true, unique: true, index: true },
   passwordHash: { type: String, required: true },
+    passwordChangedAt: Date,
     role: { type: String, enum: ['patient', 'doctor', 'admin'], required: true },
     superAdmin: { type: Boolean, default: false },
     avatar: String,
@@ -55,12 +58,14 @@ const UserSchema = new Schema<IUser>(
 // Deleting an account (findByIdAndDelete) also deletes its Cloudinary profile photo
 UserSchema.post('findOneAndDelete', (doc: IUser | null) => {
   if (doc && isCloudinaryUrl(doc.avatar)) {
-    deleteAvatar(String(doc._id)).catch((err) => console.error('Could not delete profile photo:', err?.message || err));
+    deleteAvatar(doc.avatar!).catch((err) => console.error('Could not delete profile photo:', err?.message || err));
   }
 });
 
 export const User = mongoose.model<IUser>('User', UserSchema);
 
-
-
-
+/** The account someone means when they type an email or a username */
+export async function findByLogin(login: unknown): Promise<IUser | null> {
+  const text = typeof login === 'string' ? login.trim() : '';
+  return text ? User.findOne({ $or: [{ email: { $in: [text, text.toLowerCase()] } }, { username: text }] }) : null;
+}
