@@ -156,7 +156,7 @@ export async function sendDeletionWarnings() {
           type: 'warning',
         });
 
-        console.log(`[Warning Job] Warning sent to doctor ${(doctor.user as any)?.email}`);
+        console.log(`[Warning Job] Warning sent to doctor ${doctor.id}`);
         
       } catch (error: any) {
         console.error(`[Warning Job] Error sending warning to doctor ${doctor._id}:`, error.message);

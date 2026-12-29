@@ -10,6 +10,7 @@ import SaveBar from '@/components/kit/SaveBar';
 import AccountFields from '@/components/profile/AccountFields';
 import { BLOOD_TYPES, GENDERS } from '@/components/profile/options';
 import DeleteAccountPanel from '@/components/profile/DeleteAccountPanel';
+import EmailPanel from '@/components/profile/EmailPanel';
 import PasswordPanel from '@/components/profile/PasswordPanel';
 import ProfileHead from '@/components/profile/ProfileHead';
 import { Input } from '@/components/ui/input';
@@ -23,7 +24,7 @@ const PatientProfile: React.FC = () => {
 
   return (
     <>
-      <ProfileHead name={values.name || values.username || 'Your profile'} line={[values.email, user?.createdAt && `Member since ${format(new Date(user.createdAt), 'MMMM yyyy')}`].filter(Boolean).join(', ')}>
+      <ProfileHead name={values.name || values.username || 'Your profile'} line={[user?.email, user?.createdAt && `Member since ${format(new Date(user.createdAt), 'MMMM yyyy')}`].filter(Boolean).join(', ')}>
         {filled < 100 && <div className="mt-5 max-w-xs"><p className="mb-2 text-sm">{filled}% filled in</p><Progress value={filled} aria-label="Profile filled in" className="h-2 bg-ink-foreground/15 [&>*]:bg-spark" /></div>}
       </ProfileHead>
       <form onSubmit={save} className="mb-5">
@@ -46,6 +47,7 @@ const PatientProfile: React.FC = () => {
         </div>
         <SaveBar show={dirty} saving={saving} onUndo={reset} />
       </form>
+      <EmailPanel />
       <PasswordPanel />
       <DeleteAccountPanel role="patient" />
     </>

@@ -1,4 +1,3 @@
-import { v4 as uuidv4 } from 'uuid';
 import crypto from 'crypto';
 import fs from 'fs';
 import jwt from 'jsonwebtoken';
@@ -89,23 +88,8 @@ const JITSI_UI_CONFIG = {
   }
 };
 
-/**
- * Generate a unique Jitsi room ID for an appointment
- */
-export function generateJitsiRoomId(appointmentId: string): string {
-  const uniqueId = uuidv4().replace(/-/g, '').substring(0, 8);
-  const timestamp = Date.now().toString(36);
-  return `nalvia-${appointmentId}-${uniqueId}-${timestamp}`;
-}
-
-/**
- * Generate a secure room name for Jitsi
- */
-export function generateJitsiRoomName(doctorName: string, patientName: string): string {
-  const sanitize = (name: string) => name.replace(/[^a-zA-Z0-9]/g, '').substring(0, 10);
-  const randomSuffix = crypto.randomBytes(3).toString('hex');
-  return `Nalvia_${sanitize(doctorName)}_${sanitize(patientName)}_${randomSuffix}`;
-}
+/** A room name nobody can guess, and that says nothing about who meets there */
+export const newRoomName = () => `nalvia-${crypto.randomUUID()}`;
 
 export function isJaasConfigured(): boolean {
   const { appId, apiKeyId, privateKey, privateKeyPath } = env.jaas;

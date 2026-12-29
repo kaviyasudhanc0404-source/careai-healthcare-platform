@@ -21,7 +21,6 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
       ...(options.headers || {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    credentials: 'include',
   });
   if (!res.ok) {
     let message = 'Request failed';

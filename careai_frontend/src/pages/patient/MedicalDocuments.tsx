@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { format } from 'date-fns';
 import { useLoad } from '@/hooks/useLoad';
 import { openPrivateFile } from '@/lib/files';
+import { cn } from '@/lib/utils';
 import { send } from '@/lib/send';
-import { BrandLoader } from '@/components/brand/Logo';
+import { ASSISTANT, BrandLoader } from '@/components/brand/Logo';
 import AddDocument from '@/components/documents/AddDocument';
 import { DOCUMENT_KINDS, fileSize, findingsOf, kindOf, type MedicalDocument } from '@/components/documents/document';
 import Findings from '@/components/documents/Findings';
@@ -27,6 +28,7 @@ const MedicalDocuments: React.FC = () => {
   const [kind, setKind] = useState('all');
   const [order, setOrder] = useState('newest');
   const [open, setOpen] = useState<MedicalDocument | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
 
   const documents = data?.documents ?? [];
   const kinds = Object.entries(DOCUMENT_KINDS).filter(([value]) => documents.some(({ documentType }) => documentType === value));
@@ -36,17 +38,20 @@ const MedicalDocuments: React.FC = () => {
     .sort(ORDER[order].by);
 
   const remove = async (item: MedicalDocument) => {
-    if (!(await confirmAction({ title: 'Delete this document?', text: 'The photo and everything read from it are deleted for good.', action: 'Delete document' }))) return;
-    if (!(await send('DELETE', `/api/medical-documents/${item._id}`, 'Document deleted'))) return;
-    setOpen(null);
-    reload();
+    if (!(await confirmAction({ title: `Delete "${item.fileName}"?`, text: `The file, everything read from it and ${ASSISTANT}'s answers that used it are deleted for good. This cannot be undone.`, action: 'Delete document' }))) return;
+    setDeleting(item._id);
+    if (await send('DELETE', `/api/medical-documents/${item._id}`, 'Document deleted')) {
+      setOpen(null);
+      await reload();
+    }
+    setDeleting(null);
   };
 
   return (
     <>
       <PageHeader title="Documents" description="Reports, prescriptions and results in one private place." actions={<Button onClick={() => setAdding(true)}><Plus />Add document</Button>} />
       {!data && !failed ? <BrandLoader label="Loading documents" /> : !documents.length ? (
-        <EmptyState icon={FileText} title="No documents yet" text="Photograph a report and its medicines, results and allergies are read out for you." action={<Button onClick={() => setAdding(true)}>Add your first</Button>} />
+        <EmptyState icon={FileText} title="No documents yet" text="Add a photo or PDF of a report, and its medicines, results and allergies are read out for you." action={<Button onClick={() => setAdding(true)}>Add your first</Button>} />
       ) : (
         <>
           <div className="mb-5 flex flex-wrap gap-3">
@@ -60,13 +65,14 @@ const MedicalDocuments: React.FC = () => {
               const { label, icon, tone } = kindOf(item.documentType);
               const findings = findingsOf(item.extractedData);
               return (
-                <li key={item._id}>
-                  <button type="button" onClick={() => setOpen(item)} className="group flex h-full w-full animate-fade-up flex-col rounded-panel border bg-card p-5 text-left transition duration-300 hover:-translate-y-1 hover:border-cobalt-300 hover:shadow-lg">
-                    <span className="flex w-full items-start justify-between gap-3"><IconTile icon={icon} tone={tone} size="lg" /><span className="text-sm text-muted-foreground">{format(new Date(item.uploadDate), 'd MMM yyyy')}</span></span>
-                    <span className="mt-6 block w-full truncate font-display text-lg font-semibold">{item.fileName}</span>
-                    <span className="text-sm text-muted-foreground">{label}{item.fileSize ? `, ${fileSize(item.fileSize)}` : ''}</span>
+                <li key={item._id} className={cn('relative animate-fade-up transition duration-300 hover:-translate-y-1', deleting === item._id && 'pointer-events-none opacity-50')}>
+                  <button type="button" onClick={() => setOpen(item)} className="flex h-full w-full flex-col rounded-panel border bg-card p-5 text-left transition duration-300 hover:border-cobalt-300 hover:shadow-lg">
+                    <IconTile icon={icon} tone={tone} size="lg" />
+                    <span className="mt-6 block w-full truncate font-display text-lg font-semibold" title={item.fileName}>{item.fileName}</span>
+                    <span className="text-sm text-muted-foreground">{[label, format(new Date(item.uploadDate), 'd MMM yyyy'), item.fileSize && fileSize(item.fileSize)].filter(Boolean).join(', ')}</span>
                     {findings.length > 0 && <span className="mt-4 line-clamp-2 border-t pt-3 text-sm">{findings.map(({ label, items }) => `${items.length} ${(items.length === 1 ? { Diagnoses: 'diagnosis', Medicines: 'medicine', Results: 'result', Allergies: 'allergy' }[label] : label)?.toLowerCase()}`).join(', ')}</span>}
                   </button>
+                  <Button variant="ghost" size="icon" onClick={() => remove(item)} disabled={deleting === item._id} aria-label={`Delete ${item.fileName}`} title="Delete" className="absolute right-3 top-3 text-muted-foreground hover:bg-ruby-100 hover:text-destructive"><Trash2 /></Button>
                 </li>
               );
             })}
@@ -81,8 +87,8 @@ const MedicalDocuments: React.FC = () => {
             {open.notes && <p className="rounded-tile bg-muted p-4">{open.notes}</p>}
             <Findings data={open.extractedData} />
             <div className="flex flex-wrap gap-2 border-t pt-5">
-              {open.hasFile && <Button onClick={() => openPrivateFile(`/api/medical-documents/${open._id}/file`)}><ExternalLink />Open photo</Button>}
-              <Button variant="ghost" className="text-destructive" onClick={() => remove(open)}><Trash2 />Delete</Button>
+              {open.hasFile && <Button onClick={() => openPrivateFile(`/api/medical-documents/${open._id}/file`)}><ExternalLink />Open the file</Button>}
+              <Button variant="ghost" className="text-destructive" disabled={!!deleting} onClick={() => remove(open)}><Trash2 />Delete</Button>
             </div>
           </div>
         </Sheet>

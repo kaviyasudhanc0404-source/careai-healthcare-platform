@@ -23,7 +23,7 @@ MINI_FULL/
 
 ## Prerequisites
 
-- Node.js 18+
+- Node.js 22+
 - Python 3.10+
 - MongoDB running locally (default `mongodb://127.0.0.1:27017/nalvia`)
 - Optional: Groq API key (AI assistants), Brevo API key (emails), Firebase service account (Google sign-in)
@@ -35,7 +35,7 @@ MINI_FULL/
 cd careai_backend
 npm install
 cp .env.example .env      # fill in JWT_SECRET, MongoDB, Brevo, API keys, etc.
-npm run seed              # create the initial admin and sample doctors
+npm run seed -- you@example.com   # first admin (password is shown once), and sample doctors while developing
 ```
 
 ### 2. Frontend
@@ -77,7 +77,7 @@ cd careai_frontend && npm run dev                    # http://localhost:8080
 |---|---|
 | `npm run dev` | Start the API with auto-reload |
 | `npm run build` / `npm start` | Compile to `dist/` and run it |
-| `npm run seed` | Create the initial admin and sample doctors |
+| `npm run seed -- <email>` | Create the first admin with a random password, and sample doctors in development |
 | `npm run admin:super -- <email>` | Grant super-admin rights to an existing admin |
 | `npm run test:email` | Send a test email through Brevo |
 | `npm run check:incomplete` | List doctors with incomplete profiles |
@@ -88,6 +88,7 @@ cd careai_frontend && npm run dev                    # http://localhost:8080
 
 - **Forgot password**: `/forgot-password` emails a 6-digit code, also for people who signed up with Google. An email or username that is not registered is refused.
 - **Change password**: the current password is checked first. Every other device is signed out.
+- **Change email**: needs the password and a 6-digit code sent to the new address. The old address is told about it.
 - **Delete account** (patient and doctor profile): confirmed with an emailed code. `deleteAccount` in
   `careai_backend/src/services/accountService.ts` removes the MongoDB records, every version of the report files in
   Backblaze, the searchable report text, the Cloudinary photo and the Firebase sign-in. Removing a user as an admin
@@ -119,6 +120,25 @@ Deploy to FastAPI Cloud from `careai_ml/` with `fastapi deploy` (files listed in
 - [Email setup](docs/EMAIL_SETUP.md)
 
 ## Security
+
+| Area | How it is protected |
+|---|---|
+| Signing in | Wrong details always get the same answer. Tries are limited. Passwords are stored as bcrypt hashes and never leave the database layer. |
+| Sessions | The signed token holds only the user id. Role and block are read from the account on every request, so blocking works at once. |
+| Access | Patients reach only their own data. A doctor sees a patient's record only while a visit is booked. Admins do not see health data. |
+| Input | `middleware/safeInput.ts` refuses database commands and impossible ids, `lib/input.ts` cleans every field, `middleware/upload.ts` checks what a file really is. |
+| Errors | `middleware/errors.ts` is the only place that answers with an error. Internal details stay in the log. |
+| Browser | `vite.config.ts` writes a Content Security Policy into the build, `vercel.json` adds the other headers. |
+| Limits | `lib/rateLimit.ts` counts in memory, so run one backend instance. More instances need a shared store such as Redis. |
+
+### Before going live
+
+1. Backend: `NODE_ENV=production`, `CORS_ORIGIN` and `FRONTEND_URL` with the address of the website, a new `JWT_SECRET`, and
+   `ML_SERVICE_API_KEY`. The server does not start without them.
+2. ML service: the same `ML_SERVICE_API_KEY`, and `CORS_ORIGINS` with the address of the website.
+3. Frontend: `VITE_API_URL` and `VITE_ML_API_URL` with the https addresses, set before the build (the security policy contains them).
+4. Check `TRUST_PROXY_HOPS` on the hosting service (see `careai_backend/.env.example`). Limits per visitor depend on it.
+5. In MongoDB Atlas allow only the addresses of the servers, and give the database user access to this database only.
 
 Never commit `.env` files, `firebase-service-account.json`, API keys or model files; they are covered by `.gitignore`.
 

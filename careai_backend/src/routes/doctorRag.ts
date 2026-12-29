@@ -1,7 +1,8 @@
-import { NextFunction, Request, Response, Router } from 'express';
+import { type RequestHandler, type Response, Router } from 'express';
 import { isValidObjectId } from 'mongoose';
 import { ChatProblem } from '../lib/chatProblem.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
+import { route } from '../middleware/errors.js';
 import { Doctor } from '../models/Doctor.js';
 import { DoctorChatSession } from '../models/DoctorChatSession.js';
 import { User } from '../models/User.js';
@@ -9,27 +10,22 @@ import { countWaiting, currentVisits, type CurrentVisit } from '../services/book
 import { answerDoctor } from '../services/doctorAssistant.js';
 import { sameName, type Case } from '../services/doctorContext.js';
 import { recordOverview } from '../services/medicalRecord.js';
-import { addChatRoutes, route } from './chatRoutes.js';
+import { addChatRoutes } from './chatRoutes.js';
 
 /** Nalan for doctors: the patients who are booked now, their records, and conversations about them */
 const router = Router();
 
 const doctorOf = (res: Response) => res.locals.doctor as Case['doctor'];
 
-/** Only doctors, and not the ones an admin has blocked since they signed in */
-async function requireDoctor(req: Request, res: Response, next: NextFunction) {
+const loadDoctor: RequestHandler = async (req, res, next) => {
   try {
-    const doctor = req.auth!.role === 'doctor' ? await Doctor.findOne({ user: req.auth!.userId }).select('name specialization isApproved isBlocked').lean() : null;
-    if (!doctor) return res.status(403).json({ message: 'Only doctors can use this assistant' });
-    if (doctor.isBlocked) return res.status(403).json({ message: 'Your account has been blocked. Please contact administrator.' });
-    res.locals.doctor = doctor;
-    next();
+    res.locals.doctor = await Doctor.findOne({ user: req.auth!.userId }).select('name specialization isApproved').lean();
+    next(res.locals.doctor ? undefined : new ChatProblem('Only doctors can use this assistant', 403));
   } catch (error) {
-    console.error('Doctor was not loaded:', error);
-    res.status(500).json({ message: 'Something went wrong. Please try again.' });
+    next(error);
   }
-}
-router.use(requireAuth, requireDoctor);
+};
+router.use(requireAuth, requireRole('doctor'), loadDoctor);
 
 // ---------- Patients who are booked now ----------
 

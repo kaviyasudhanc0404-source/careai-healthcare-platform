@@ -6,7 +6,7 @@ import { apiFetch } from '@/lib/api';
 import { dateInput } from '@/lib/person';
 import { useDraft } from './useDraft';
 
-const FIELDS = ['name', 'email', 'username', 'phone', 'dateOfBirth', 'address', 'bloodType', 'allergies', 'emergencyContact', 'gender'] as const;
+const FIELDS = ['name', 'username', 'phone', 'dateOfBirth', 'address', 'bloodType', 'allergies', 'emergencyContact', 'gender'] as const;
 export type Account = Record<(typeof FIELDS)[number], string>;
 
 const pick = (user: Partial<Account> | null) =>

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import type { Id } from '../lib/db.js';
 import { Appointment } from '../models/Appointment.js';
 import type { IDoctor } from '../models/Doctor.js';
 import { DoctorChatSession } from '../models/DoctorChatSession.js';
@@ -36,13 +37,13 @@ const visitText = (visit: CurrentVisit, patient: IUser) => lines(
   line('Notes the patient wrote', visit.notes),
 );
 
-async function finishedVisits(doctorId: unknown, patientId: unknown) {
+async function finishedVisits(doctorId: Id, patientId: Id) {
   const visits = await Appointment.find({ doctor: doctorId, patient: patientId, status: 'completed' }).sort({ preferredDate: -1, preferredTime: -1 }).limit(5).lean();
   return visits.map((visit) => `- ${slot(visit)}${visit.symptoms || visit.notes ? `. Patient wrote: ${clip([visit.symptoms, visit.notes].filter(Boolean).join('. '), 200)}` : ''}`).join('\n');
 }
 
 /** The end of the message exchange about the current visit */
-async function messagesAbout(visitId: unknown) {
+async function messagesAbout(visitId: Id) {
   const messages = await Message.find({ appointment: visitId }).sort({ createdAt: -1 }).limit(8).select('senderRole content').lean();
   return messages.reverse().map(({ senderRole, content }) => `${senderRole === 'doctor' ? 'Doctor' : 'Patient'}: ${clip(content, 200)}`).join('\n');
 }
@@ -64,7 +65,7 @@ const withClosedRecord = (patient: IUser): Known => ({
   text: `# This conversation is about ${patient.name}. The record is closed.\nThe patient has no current visit with this doctor, so you cannot see the record. You know only what is written in this conversation and below. If the doctor needs more, say that the record opens again with the next accepted visit.`,
 });
 
-async function withRecord(doctorId: unknown, patient: IUser, visit: CurrentVisit, { query, budget, signal }: Ask): Promise<Known> {
+async function withRecord(doctorId: Id, patient: IUser, visit: CurrentVisit, { query, budget, signal }: Ask): Promise<Known> {
   const share = (part: number) => Math.floor(budget * part);
   const [record, finished, messages] = await Promise.all([
     medicalRecord(patient, { query, budget: share(0.57), library: false, signal }), finishedVisits(doctorId, patient._id), messagesAbout(visit._id),

@@ -2,9 +2,12 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
-import cookieParser from 'cookie-parser';
 import { env } from './config/env.js';
 import { connectToDatabase } from './lib/db.js';
+import { HttpError } from './lib/httpError.js';
+import { tooMany } from './lib/rateLimit.js';
+import { notFound, onError } from './middleware/errors.js';
+import { safeInput } from './middleware/safeInput.js';
 import { checkB2Connection } from './lib/b2Storage.js';
 import { checkCloudinaryConnection } from './lib/cloudinary.js';
 import { isEmailConfigured } from './lib/brevoMail.js';
@@ -31,34 +34,28 @@ import { startVideoConsultationReminderJob } from './jobs/videoConsultationRemin
 
 
 const app = express();
-// One proxy in front (Render): req.ip is then the visitor, which the request limits rely on
-app.set('trust proxy', 1);
+app.set('trust proxy', env.proxyHops); // req.ip is then the visitor, which the request limits rely on
 
-const corsOptions: cors.CorsOptions = {
-  origin: env.nodeEnv === 'development' ? true : (origin, callback) => {
-    if (!origin) return callback(null, true);
-    if (env.corsOrigins.includes(origin)) return callback(null, true);
-    return callback(new Error('CORS not allowed'));
-  },
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+app.use(helmet());
+app.use(cors({
+  // Only our own website; while developing also any port of this computer
+  origin: [...env.corsOrigins, ...(env.isDevelopment ? [/^http:\/\/(localhost|127\.0\.0\.1):\d+$/] : [])],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
   allowedHeaders: ['Content-Type', 'Authorization'],
-};
-
-app.use(cors(corsOptions));
-app.options('*', cors(corsOptions));
-app.use(helmet({
-  crossOriginResourcePolicy: { policy: "cross-origin" },
-  crossOriginOpenerPolicy: { policy: "unsafe-none" },
+  maxAge: 600,
 }));
 app.use(morgan('dev'));
-app.use(express.json({ limit: '50mb' })); // Increased limit for image uploads
-app.use(express.urlencoded({ limit: '50mb', extended: true }));
-app.use(cookieParser());
 
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', env: env.nodeEnv });
+  res.json({ status: 'ok' });
 });
+
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store'); // health data never stays in a browser or proxy
+  next(tooMany(`all:${req.ip}`, 1500, 5) ? new HttpError(429, 'Too many requests. Please wait a few minutes.') : undefined);
+});
+app.use(express.json({ limit: '1mb' })); // files come as multipart, see middleware/upload.ts
+app.use(safeInput);
 
 app.use('/api/auth', authRouter);
 app.use('/api/account', accountRouter);
@@ -77,6 +74,8 @@ app.use('/api/medical-documents', medicalDocumentsRouter);
 app.use('/api/site', siteRouter);
 app.use('/api/profile-photo', profilePhotoRouter);
 
+app.use(notFound);
+app.use(onError);
 
 const start = async () => {
   // Use fixed port from env - no dynamic switching

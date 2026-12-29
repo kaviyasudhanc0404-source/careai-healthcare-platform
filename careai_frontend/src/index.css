@@ -57,6 +57,10 @@
     --glow-2: 190 90% 52%;
     --glow-3: 21 100% 67%;
     --glow-strength: 0.2;
+
+    /* Where Nalan's bar and message box stay while the chat scrolls: under the top bar and above the dock */
+    --chat-top: 4.25rem;
+    --chat-bottom: 6.5rem;
   }
 
   .dark {
@@ -243,6 +247,19 @@
     pointer-events: none;
     background: linear-gradient(100deg, hsl(var(--glow-1)), hsl(var(--glow-2) / 0.75) 30%, hsl(var(--ink-foreground) / 0.14) 55%, hsl(var(--glow-3) / 0.85));
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+
+  /* Nalan's chat in its bigger size: the whole window, without the bars of the page (see useBigChat.ts) */
+  .big-chat {
+    --chat-top: 0rem;
+    --chat-bottom: env(safe-area-inset-bottom, 0rem);
+  }
+  .big-chat .shell-bar {
+    display: none;
+  }
+  .big-chat main {
+    max-width: none;
+    padding-block: 0;
   }
 
   /* Hides text scrolling behind the message box, without a visible edge */

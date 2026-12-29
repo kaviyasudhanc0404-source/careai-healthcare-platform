@@ -10,9 +10,7 @@ export interface IPatientMedicalHistory extends Document {
   weight?: number; // in kg
   
   // Medical History
-  allergies: string[];
-  chronicConditions: string[];
-  currentMedications: string[];
+  // Conditions, medicines and allergies are read from the documents themselves, so they go when a document goes
   pastDiagnoses: string[];
   pastSurgeries: string[];
   
@@ -90,18 +88,6 @@ const PatientMedicalHistorySchema = new Schema<IPatientMedicalHistory>({
   weight: Number,
   
   // Medical History
-  allergies: {
-    type: [String],
-    default: []
-  },
-  chronicConditions: {
-    type: [String],
-    default: []
-  },
-  currentMedications: {
-    type: [String],
-    default: []
-  },
   pastDiagnoses: {
     type: [String],
     default: []

@@ -1,5 +1,5 @@
-import mongoose from 'mongoose';
-import { Notification } from '../models/Notification.js';
+import mongoose, { type QueryFilter } from 'mongoose';
+import { Notification, type INotification } from '../models/Notification.js';
 import { User } from '../models/User.js';
 
 export interface NotificationData {
@@ -39,9 +39,9 @@ export async function notifyUsers(userIds: unknown[], data: NotificationData, cr
   }
 }
 
-/** Notification for all admin users */
+/** Notification for all admin users. Never throws either. */
 export async function notifyAdmins(data: NotificationData): Promise<void> {
-  const admins = await User.find({ role: 'admin' }).select('_id');
+  const admins = await User.find({ role: 'admin' }).select('_id').catch(() => []);
   await notifyUsers(admins.map((admin) => admin._id), data);
 }
 
@@ -121,16 +121,16 @@ export async function notifyPatientProfileCompletion(patientId: string, patientN
 
 type Viewer = { _id: unknown; role: string; createdAt?: Date };
 
-const AUDIENCE_BY_ROLE: Record<string, string> = { doctor: 'doctors', patient: 'patients' };
+const AUDIENCE_BY_ROLE: Record<string, INotification['targetAudience']> = { doctor: 'doctors', patient: 'patients' };
 
 /**
  * Notifications this user can see: broadcasts for everyone or their role, and the ones
  * sent to them, from the day they joined, minus broadcasts they removed.
  * Every user route filters with this, so a user can never touch someone else's notification.
  */
-export function visibleTo(user: Viewer, notificationId?: string) {
+export function visibleTo(user: Viewer, notificationId?: string): QueryFilter<INotification> {
   const userId = new mongoose.Types.ObjectId(String(user._id));
-  const audiences = ['all', AUDIENCE_BY_ROLE[user.role]].filter(Boolean);
+  const audiences: INotification['targetAudience'][] = ['all', ...(AUDIENCE_BY_ROLE[user.role] ? [AUDIENCE_BY_ROLE[user.role]] : [])];
   return {
     ...(notificationId ? { _id: notificationId } : {}),
     $or: [
@@ -219,6 +219,7 @@ export async function purgeClearedNotifications(): Promise<void> {
           deletedBy: [],
         },
       }],
+      { updatePipeline: true },
     );
     const { deletedCount } = await deleteEmptyNotifications();
     if (deletedCount > 0) console.log(`🧹 Deleted ${deletedCount} cleared notification(s)`);

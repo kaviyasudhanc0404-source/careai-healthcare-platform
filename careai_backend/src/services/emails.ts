@@ -110,6 +110,28 @@ export const sendPasswordChanged = (to: Person) =>
     note: 'If you made this change, there is nothing else to do.',
   });
 
+export const sendEmailCode = (to: Person, code: string) =>
+  deliver(to, `${code} is your code to use this email address`, {
+    label: 'Security', title: 'Confirm your new email address', code,
+    text: [`Enter this code in your ${BRAND} profile. From then on you sign in with this address. ${VALID}`],
+    note: `${CODE_NOTE} If you did not ask for this, ignore this email.`,
+  });
+
+export const sendEmailChanged = (to: Person, email: string) =>
+  deliver(to, `The email address of your ${BRAND} account was changed`, {
+    label: 'Security', tone: 'alert', title: 'Your email address was changed',
+    text: [`Your account now uses ${email}. We no longer write to this address.`],
+    button: { label: 'This was not me', href: page('/contact') },
+    note: 'If you made this change, there is nothing else to do.',
+  });
+
+export const sendPasswordClosed = (to: Person) =>
+  deliver(to, `You signed in to ${BRAND} with Google`, {
+    label: 'Security', title: 'Your old password no longer works',
+    text: ['Google confirmed that this address is yours. Nobody had confirmed it before, so we closed the password that was made at sign-up and signed out every device that used it.', 'Keep signing in with Google, or choose a new password.'],
+    button: { label: 'Choose a new password', href: page('/forgot-password') },
+  });
+
 export const sendAccountDeleted = (to: Person) =>
   deliver(to, `Your ${BRAND} account was deleted`, {
     label: 'Your account', title: 'Your account was deleted',

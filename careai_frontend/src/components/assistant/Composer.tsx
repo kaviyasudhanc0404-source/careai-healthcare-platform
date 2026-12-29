@@ -1,4 +1,4 @@
-import React, { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import React, { ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Paperclip, Send, Stop, Voice } from '@/components/icons';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,9 @@ interface ComposerProps {
   blocked: boolean;
   placeholder: string;
   disclaimer: string;
+  /** The chat is in its bigger size, with larger letters */
+  big: boolean;
+  className?: string;
   /** Files chosen here or dropped anywhere on the chat */
   files: File[];
   /** Floats over the right end of the box */
@@ -27,7 +30,7 @@ interface ComposerProps {
 }
 
 /** Message box: text, files and voice */
-const Composer: React.FC<ComposerProps> = ({ onSend, onStop, busy, blocked, placeholder, disclaimer, files, onFiles, above }) => {
+const Composer: React.FC<ComposerProps> = ({ onSend, onStop, busy, blocked, placeholder, disclaimer, big, className, files, onFiles, above }) => {
   const [text, setText] = useState(takeDraft);
   const field = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -39,12 +42,12 @@ const Composer: React.FC<ComposerProps> = ({ onSend, onStop, busy, blocked, plac
   const ready = Boolean(text.trim() || files.length) && !blocked;
 
   // Grow with the text, up to about six lines
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = field.current;
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
-  }, [text, speaking]);
+  }, [text, speaking, big]);
 
   const cards = useMemo(() => files.map((file, i) => ({ id: `${i}-${file.name}-${file.lastModified}`, fileName: file.name, mimeType: file.type, size: file.size, file })), [files]);
 
@@ -72,8 +75,8 @@ const Composer: React.FC<ComposerProps> = ({ onSend, onStop, busy, blocked, plac
   };
 
   return (
-    <div className="sticky bottom-[6.4rem] z-20 pt-6 lg:bottom-[6.6rem]">
-      <span aria-hidden="true" className="soft-backdrop pointer-events-none absolute -inset-x-4 -bottom-[6.6rem] top-0 -z-10 bg-background sm:-inset-x-20" />
+    <div className={cn('sticky bottom-[--chat-bottom] z-20 pt-6', className)}>
+      <span aria-hidden="true" className="soft-backdrop pointer-events-none absolute -inset-x-4 bottom-[calc(var(--chat-bottom)*-1)] top-0 -z-10 bg-background sm:-inset-x-20" />
       {above && <div className="absolute -top-7 right-2">{above}</div>}
       <div className={cn('rounded-[1.9rem] border bg-card p-2 shadow-[0_18px_44px_-24px_hsl(var(--glow-1)/0.6)] transition-[border-color,box-shadow] focus-within:border-cobalt-400', (busy || speaking) && 'edge-light')}>
         {cards.length > 0 && !speaking && (
@@ -100,7 +103,7 @@ const Composer: React.FC<ComposerProps> = ({ onSend, onStop, busy, blocked, plac
               }}
               aria-label={placeholder}
               placeholder={files.length ? 'Ask something about it, or just send it' : placeholder}
-              className="max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 text-base outline-none focus-visible:outline-none placeholder:text-muted-foreground"
+              className="max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 leading-normal outline-none focus-visible:outline-none placeholder:truncate placeholder:text-muted-foreground"
             />
             {recorder.supported && (
               <Button type="button" variant="ghost" size="icon" onClick={recorder.start} aria-label="Speak instead of typing" title="Speak instead of typing" className="shrink-0 text-aqua-700 hover:bg-aqua-100"><Voice /></Button>

@@ -140,7 +140,7 @@ Response: { sessions: [...] }
   doctor: ObjectId (ref: Doctor)
   patient: ObjectId (ref: User)
   jitsiRoomId: string      // Unique room identifier
-  jitsiRoomName: string    // Human-readable room name
+  jitsiRoomName: string    // The same random name: it names nobody
   scheduledStartTime: Date
   actualStartTime?: Date
   actualEndTime?: Date
@@ -263,8 +263,8 @@ const VIDEO_TOTAL_BLOCK = 25            // minutes
 1. **Room ID Generation**: UUID-based for unpredictability
 2. **Join Window**: Only 5 minutes before to 5 minutes after
 3. **Authentication**: All endpoints require valid JWT
-4. **Authorization**: Users can only join their own consultations
-5. **Session Validation**: Status checks prevent invalid joins
+4. **Authorization**: Only the doctor and the patient of the visit can open it, and only the doctor is moderator
+5. **Session Validation**: A finished or cancelled visit cannot be joined again. Only somebody who joined can end the visit, and it ends once
 
 ## Testing Checklist
 

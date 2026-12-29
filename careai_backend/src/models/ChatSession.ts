@@ -47,6 +47,7 @@ export interface IChatMessage {
 
 /** What the conversations of patients and doctors have in common */
 export interface IConversation extends Document {
+  id: string;
   title: string;
   messages: IChatMessage[];
   createdAt: Date;

@@ -1,234 +1,139 @@
 import { Router } from 'express';
-import { Doctor } from '../models/Doctor.js';
-import { User } from '../models/User.js';
+import { HttpError } from '../lib/httpError.js';
+import { isValidTime } from '../lib/clinicTime.js';
+import { birthDate, cleanList, cleanText, onlySent, optionalText, wholeNumber } from '../lib/input.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
+import { route } from '../middleware/errors.js';
+import { checkIds } from '../middleware/safeInput.js';
 import { Appointment } from '../models/Appointment.js';
+import { Doctor, type IDoctor } from '../models/Doctor.js';
+import type { IUser } from '../models/User.js';
+import { BOOKABLE_TYPES } from '../services/bookingService.js';
 import { getSettings } from '../services/settingsService.js';
-import { requireAuth } from '../middleware/auth.js';
+import { chosenUsername } from '../services/usernames.js';
 
 const router = Router();
+checkIds(router, 'id');
 
-router.get('/', async (_req, res) => {
-  try {
-    // Only approved and non-blocked doctors are public
-    const doctors = await Doctor.find({ isApproved: true, isBlocked: { $ne: true } })
-      .populate('user', 'name email avatar role');
+// ---------- Public: only approved doctors, and only what a patient needs to choose one ----------
 
-    // Real number of different patients each doctor has completed appointments with
-    const patientCounts = await Appointment.aggregate([
-      { $match: { doctor: { $in: doctors.map((d) => d._id) }, status: 'completed' } },
-      { $group: { _id: { doctor: '$doctor', patient: '$patient' } } },
-      { $group: { _id: '$_id.doctor', count: { $sum: 1 } } },
-    ]);
-    const patientsByDoctor = new Map(patientCounts.map((p) => [String(p._id), p.count]));
+type WithUser = Omit<IDoctor, 'user'> & { user: Pick<IUser, 'name' | 'avatar'> | null };
+const findPublic = (filter: { _id?: string } = {}) =>
+  Doctor.find({ ...filter, isApproved: true, isBlocked: { $ne: true } }).populate<{ user: WithUser['user'] }>('user', 'name avatar');
 
-    const result = doctors.map((d) => ({
-      id: d._id,
-      name: d.name || (d as any).user?.name,
-      email: (d as any).user?.email,
-      avatar: (d as any).user?.avatar,
-      specialization: d.specialization,
-      experience: d.experience,
-      fee: d.fee,
-      rating: d.rating,
-      ratingCount: d.ratingCount || 0,
-      patientCount: patientsByDoctor.get(String(d._id)) || 0,
-      address: d.address,
-      availability: d.availability,
-      consultationTypes: d.consultationTypes || [],
-      maxPatientsPerDay: d.maxPatientsPerDay || 8,
-      dateOfBirth: d.dateOfBirth,
-    }));
-    res.json({ doctors: result });
-  } catch (e) {
-    res.status(500).json({ message: 'Server error' });
-  }
+const toPublic = (doctor: WithUser) => ({
+  id: doctor._id,
+  name: doctor.name || doctor.user?.name,
+  avatar: doctor.user?.avatar,
+  specialization: doctor.specialization,
+  experience: doctor.experience,
+  fee: doctor.fee,
+  rating: doctor.rating,
+  ratingCount: doctor.ratingCount || 0,
+  address: doctor.address, // of the clinic
+  availability: doctor.availability,
+  consultationTypes: doctor.consultationTypes || [],
 });
 
-// Get current doctor's profile (must come before /:id route)
-router.get('/profile', requireAuth, async (req, res) => {
-  try {
-    const doctor = await Doctor.findOne({ user: req.auth!.userId }).populate('user', 'name email username avatar');
-    if (!doctor) return res.status(404).json({ message: 'Doctor profile not found' });
-    
-    res.json({ 
-      doctor: {
-        ...doctor.toObject(),
-        name: doctor.name || (doctor as any).user?.name,
-        email: (doctor as any).user?.email,
-        username: (doctor as any).user?.username,
-        avatar: (doctor as any).user?.avatar,
-        isApproved: doctor.isApproved ?? false,
-        profileCompleted: doctor.profileCompleted ?? false,
-        createdAt: doctor.createdAt
-      } 
-    });
-  } catch (e) {
-    res.status(500).json({ message: 'Server error' });
-  }
-});
+router.get('/', route(async (_req, res) => {
+  const doctors = await findPublic();
 
-// Update doctor profile
-router.put('/profile', requireAuth, async (req, res) => {
-  try {
-    const { 
-      name,
-      email,
-      username,
-      phone, 
-      dateOfBirth,
-      gender,
-      upiId,
-      address, 
-      specialization, 
-      experience, 
-      fee, 
-      bio, 
-      languages, 
-      education, 
-      certifications,
-      availability,
-      consultationTypes,
-      maxPatientsPerDay
-    } = req.body;
+  // Real number of different patients each doctor has completed appointments with
+  const patientCounts = await Appointment.aggregate([
+    { $match: { doctor: { $in: doctors.map((d) => d._id) }, status: 'completed' } },
+    { $group: { _id: { doctor: '$doctor', patient: '$patient' } } },
+    { $group: { _id: '$_id.doctor', count: { $sum: 1 } } },
+  ]);
+  const patientsByDoctor = new Map(patientCounts.map((p) => [String(p._id), p.count]));
 
-    // Update User name, email and username if provided
-    // (the profile photo is changed only through /api/profile-photo)
-    const userUpdate: any = {};
-    if (name) userUpdate.name = name;
-    if (email !== undefined && email !== '') {
-      // Check if email is already taken by another user
-      const existingUser = await User.findOne({ email, _id: { $ne: req.auth!.userId } });
-      if (existingUser) {
-        return res.status(400).json({ message: 'Email already registered' });
-      }
-      userUpdate.email = email;
-    }
-    if (username !== undefined && username !== '') {
-      // Check if username is already taken by another user
-      const existingUser = await User.findOne({ username, _id: { $ne: req.auth!.userId } });
-      if (existingUser) {
-        return res.status(400).json({ message: 'Username already taken' });
-      }
-      userUpdate.username = username;
-    }
-    if (Object.keys(userUpdate).length > 0) {
-      await User.findByIdAndUpdate(req.auth!.userId, userUpdate);
-    }
+  res.json({ doctors: doctors.map((doctor) => ({ ...toPublic(doctor), patientCount: patientsByDoctor.get(doctor.id) || 0 })) });
+}));
 
-    // Check if profile is being completed for the first time
-    const currentDoctor = await Doctor.findOne({ user: req.auth!.userId });
-    const wasProfileCompleted = currentDoctor?.profileCompleted ?? false;
+// ---------- The signed-in doctor's own profile (must come before /:id) ----------
 
-    // Update Doctor profile
-    const doctor = await Doctor.findOneAndUpdate(
-      { user: req.auth!.userId },
-      {
-        name,
-        phone,
-        dateOfBirth,
-        gender,
-        upiId,
-        address,
-        specialization,
-        experience,
-        fee,
-        bio,
-        languages,
-        education,
-        certifications,
-        availability,
-        consultationTypes,
-        maxPatientsPerDay
-      },
-      { new: true }
-    ).populate('user', 'name email username avatar');
+const ownProfile = [requireAuth, requireRole('doctor')];
 
-    if (!doctor) return res.status(404).json({ message: 'Doctor profile not found' });
+const toOwn = (doctor: IDoctor, { name, email, username, avatar }: IUser) =>
+  ({ ...doctor.toObject(), name: doctor.name || name, email, username, avatar });
 
-    // Determine if profile is now complete by checking the ACTUAL stored values
-    // ALL required fields including certifications and languages must be filled
-    // Note: experience and fee can be 0, but must be explicitly set (not undefined/null)
-    const isProfileComplete = !!(
-      doctor.specialization && 
-      doctor.specialization.trim() !== '' &&
-      doctor.experience !== undefined && 
-      doctor.experience !== null &&
-      doctor.fee !== undefined && 
-      doctor.fee !== null &&
-      doctor.bio && 
-      doctor.bio.trim() !== '' &&
-      doctor.phone && 
-      doctor.phone.trim() !== '' &&
-      doctor.address &&
-      doctor.address.trim() !== '' &&
-      doctor.education &&
-      doctor.education.trim() !== '' &&
-      doctor.certifications &&
-      Array.isArray(doctor.certifications) &&
-      doctor.certifications.length > 0 &&
-      doctor.languages &&
-      Array.isArray(doctor.languages) &&
-      doctor.languages.length > 0
-    );
+async function findOwn(user: IUser) {
+  const doctor = await Doctor.findOne({ user: user._id });
+  if (!doctor) throw new HttpError(404, 'Doctor profile not found');
+  return doctor;
+}
 
-    // Update profile completion status if it changed
-    const justCompleted = isProfileComplete && !wasProfileCompleted;
-    const autoApprove = justCompleted && !doctor.isApproved && (await getSettings()).autoApproveDoctors;
-    if (isProfileComplete !== doctor.profileCompleted || autoApprove) {
-      doctor.profileCompleted = isProfileComplete;
-      if (autoApprove) doctor.isApproved = true;
-      await doctor.save();
-    }
+router.get('/profile', ownProfile, route(async (req, res) => {
+  res.json({ doctor: toOwn(await findOwn(req.account!), req.account!) });
+}));
 
-    let message = 'Profile updated successfully';
-    if (autoApprove) {
-      message = 'Profile completed and approved! Patients can now find and book you.';
-    } else if (justCompleted) {
-      message = 'Profile completed! Your profile is now pending admin approval. You will be notified once approved.';
-    }
+const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
-    res.json({ 
-      doctor: {
-        ...doctor.toObject(),
-        name: (doctor as any).user?.name,
-        email: (doctor as any).user?.email,
-        username: (doctor as any).user?.username,
-        avatar: (doctor as any).user?.avatar,
-        isApproved: doctor.isApproved ?? false,
-        profileCompleted: doctor.profileCompleted ?? false
-      },
-      message 
-    });
-  } catch (e: any) {
-    console.error('Error updating doctor profile:', e);
-    res.status(500).json({ message: e.message || 'Server error' });
-  }
-});
+/** The working week: at most one entry per day, with real times */
+function weekFrom(value: unknown): IDoctor['availability'] {
+  const week = (Array.isArray(value) ? value : []).map((entry) => ({
+    day: cleanText(entry?.day, 10), enabled: entry?.enabled === true, start: cleanText(entry?.start, 5), end: cleanText(entry?.end, 5),
+  }));
+  const right = week.every(({ day, start, end }, i) =>
+    DAYS.includes(day.toLowerCase()) && isValidTime(start) && isValidTime(end) && week.findIndex((other) => other.day.toLowerCase() === day.toLowerCase()) === i);
+  if (!right) throw new HttpError(400, 'Please choose valid working hours');
+  return week;
+}
 
-// Get specific doctor's public profile by ID (must come after /profile route)
-router.get('/:id', async (req, res) => {
-  try {
-    const doctor = await Doctor.findById(req.params.id).populate('user', 'name email username avatar');
-    if (!doctor) return res.status(404).json({ message: 'Doctor not found' });
-    
-    res.json({ 
-      doctor: {
-        ...doctor.toObject(),
-        id: doctor._id,
-        name: doctor.name || (doctor as any).user?.name,
-        email: (doctor as any).user?.email,
-        username: (doctor as any).user?.username,
-        avatar: (doctor as any).user?.avatar
-      } 
-    });
-  } catch (e) {
-    console.error('Error fetching doctor by ID:', e);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
+/** Every field a patient needs is filled in. Experience and fee may be 0. */
+const isComplete = (doctor: IDoctor) =>
+  [doctor.specialization, doctor.bio, doctor.phone, doctor.address, doctor.education].every((text) => text?.trim()) &&
+  [doctor.experience, doctor.fee].every((number) => number != null) &&
+  [doctor.certifications, doctor.languages].every((list) => list?.length);
+
+// The photo is changed through /api/profile-photo and the email address through /api/account/email
+router.put('/profile', ownProfile, route(async (req, res) => {
+  const { body } = req;
+  const user = req.account!;
+  const doctor = await findOwn(user);
+  const sent = <T>(value: unknown, read: () => T) => (value === undefined ? undefined : read());
+  const name = cleanText(body.name, 100) || undefined;
+
+  doctor.set(onlySent({
+    name,
+    phone: optionalText(body.phone, 20),
+    dateOfBirth: birthDate(body.dateOfBirth),
+    gender: optionalText(body.gender, 30),
+    upiId: optionalText(body.upiId, 100),
+    address: optionalText(body.address, 300),
+    specialization: cleanText(body.specialization, 80) || undefined,
+    experience: sent(body.experience, () => wholeNumber(body.experience, 0, 70, 'Please enter your years of experience')),
+    fee: sent(body.fee, () => wholeNumber(body.fee, 0, 1_000_000, 'Please enter a valid fee')),
+    bio: optionalText(body.bio, 3000),
+    education: optionalText(body.education, 2000),
+    languages: sent(body.languages, () => cleanList(body.languages, 20, 50)),
+    certifications: sent(body.certifications, () => cleanList(body.certifications, 30, 200)),
+    availability: sent(body.availability, () => weekFrom(body.availability)),
+    consultationTypes: sent(body.consultationTypes, () => BOOKABLE_TYPES.filter((type) => cleanList(body.consultationTypes, 5, 20).includes(type))),
+    maxPatientsPerDay: sent(body.maxPatientsPerDay, () => wholeNumber(body.maxPatientsPerDay, 1, 100, 'Please enter how many patients you see a day')),
+  }));
+  user.set({ name: name ?? user.name, username: body.username ? await chosenUsername(body.username, user) : user.username });
+
+  const wasComplete = doctor.profileCompleted;
+  doctor.profileCompleted = isComplete(doctor);
+  const justCompleted = doctor.profileCompleted && !wasComplete;
+  const autoApprove = justCompleted && !doctor.isApproved && (await getSettings()).autoApproveDoctors;
+  if (autoApprove) doctor.isApproved = true;
+  await user.save();
+  await doctor.save();
+
+  res.json({
+    doctor: toOwn(doctor, user),
+    message: autoApprove ? 'Profile completed and approved! Patients can now find and book you.'
+      : justCompleted ? 'Profile completed! Your profile is now pending admin approval. You will be notified once approved.'
+        : 'Profile updated successfully',
+  });
+}));
+
+router.get('/:id', route(async (req, res) => {
+  const [doctor] = await findPublic({ _id: req.params.id });
+  if (!doctor) throw new HttpError(404, 'Doctor not found');
+  const { bio, education, certifications, languages } = doctor;
+  res.json({ doctor: { ...toPublic(doctor), bio, education, certifications, languages } });
+}));
 
 export default router;
-
-
-
-

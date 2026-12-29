@@ -22,7 +22,7 @@ const inShape = (message: ChatCompletionMessageParam) => (message.role === 'assi
 /** What the model wrote when Groq refused it for not being valid JSON */
 const refusedText = (error: unknown) => (error instanceof APIError ? (error.error as { error?: { failed_generation?: string } } | undefined)?.error?.failed_generation?.trim() : '') || '';
 /** Names of schema fields: they are not for the reader */
-const LISTS_FIELDS = /records?\W*used|follow\W*ups\b|medicine\W*check|causes\W*complaint|^\W*(language|urgency|specialist|conflicts)\W*:/im;
+const LISTS_FIELDS = /records?\W*used|follow\W*ups\b|medicine\W*check|causes\W*complaint|^\W*(?:[a-z]_)?(language|urgency|specialist|conflicts|related|medicines|everyday)\W*:/im;
 /** Groq keeps nothing of a JSON answer that got too long; it sends this sentence in its place */
 const TOO_LONG = 'max completion tokens reached';
 
@@ -56,7 +56,7 @@ export interface Completion {
 /** One answer that follows `schema`, from the first model that can give it */
 export async function complete(
   messages: ChatCompletionMessageParam[],
-  { schema, plainNote, effort, maxTokens, signal }: { schema: Record<string, unknown>; plainNote: string; effort: 'low' | 'medium'; maxTokens: number; signal?: AbortSignal },
+  { schema, plainNote, lastNote, effort, maxTokens, signal }: { schema: Record<string, unknown>; plainNote: string; lastNote?: string; effort: 'low' | 'medium'; maxTokens: number; signal?: AbortSignal },
 ): Promise<Completion> {
   let requestTooLong = false;
   let answerTooLong = false;
@@ -65,10 +65,11 @@ export async function complete(
     // Only the gpt-oss models follow a strict schema reliably; others write the answer as plain text
     const structured = isGptOss(model) && !answerTooLong;
     const note = structured ? JSON_NOTE : `${plainNote}${answerTooLong ? ' Keep it under 300 words.' : ''}`;
+    const last = [lastNote, note].filter(Boolean).join('\n\n');
     try {
       const { choices: [choice] } = await getClient().chat.completions.create({
         model,
-        messages: [...(structured ? messages.map(inShape) : messages), { role: 'system', content: note }],
+        messages: [...(structured ? messages.map(inShape) : messages), { role: 'system', content: last }],
         temperature: 0.3,
         max_completion_tokens: maxTokens,
         reasoning_effort: isGptOss(model) ? effort : 'none',

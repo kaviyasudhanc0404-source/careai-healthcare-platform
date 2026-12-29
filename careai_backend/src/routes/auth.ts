@@ -1,278 +1,185 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import crypto from 'crypto';
-import { User, IUser, findByLogin } from '../models/User.js';
+import { googleAuth } from '../lib/firebaseAdmin.js';
+import { HttpError } from '../lib/httpError.js';
+import { birthDate, cleanEmail, cleanText, onlySent, optionalText, wholeNumber } from '../lib/input.js';
+import { allowOnly, uncount } from '../lib/rateLimit.js';
+import { refuseBlocked, requireAuth, signToken } from '../middleware/auth.js';
+import { route } from '../middleware/errors.js';
 import { Doctor } from '../models/Doctor.js';
-import { requireAuth, signToken } from '../middleware/auth.js';
+import { User, findByLogin, type IUser } from '../models/User.js';
+import { hashPassword } from '../services/accountService.js';
+import { sendPasswordClosed } from '../services/emails.js';
 import { notifyNewDoctorRegistration, notifyNewPatientRegistration, notifyPatientProfileCompletion } from '../services/notificationService.js';
-import firebaseAdmin from '../lib/firebaseAdmin.js';
-import { getSettings, checkPasswordRules } from '../services/settingsService.js';
+import { getSettings, newPasswordFrom } from '../services/settingsService.js';
+import { chosenUsername, usernameFrom } from '../services/usernames.js';
 
 const router = Router();
 
 /** Roles anyone can sign up as. Admins are created by the super admin only. */
-const SELF_SIGNUP_ROLES = ['patient', 'doctor'] as const;
-type SignupRole = typeof SELF_SIGNUP_ROLES[number];
+type SignupRole = 'patient' | 'doctor';
 
 /** The user object the frontend keeps after login */
-function toSessionUser(user: IUser) {
-  return {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    username: user.username,
-    role: user.role,
-    superAdmin: user.superAdmin || false,
-    avatar: user.avatar,
-    phone: user.phone,
-    createdAt: user.createdAt,
-  };
-}
+const toSessionUser = (user: IUser) => ({
+  id: user.id,
+  name: user.name,
+  email: user.email,
+  username: user.username,
+  role: user.role,
+  superAdmin: user.superAdmin || false,
+  avatar: user.avatar,
+  phone: user.phone,
+  createdAt: user.createdAt,
+});
 
-/** Why this account may not log in (blocked user or blocked doctor profile), or null */
-async function blockedReason(user: IUser): Promise<string | null> {
-  const blocked = user.isBlocked || (user.role === 'doctor' && (await Doctor.exists({ user: user._id, isBlocked: true })));
-  return blocked ? 'Your account has been blocked. Please contact administrator.' : null;
-}
+/** Everything the person sees on their own profile page */
+const toProfile = (user: IUser) => ({
+  ...toSessionUser(user),
+  dateOfBirth: user.dateOfBirth,
+  address: user.address,
+  bloodType: user.bloodType,
+  allergies: user.allergies,
+  emergencyContact: user.emergencyContact,
+  gender: user.gender,
+});
 
-/** Is sign-up for this role switched on in Admin -> Settings? Returns an error message, or null */
-async function registrationClosed(role: SignupRole): Promise<string | null> {
+const session = (user: IUser) => ({ token: signToken(user), user: toSessionUser(user) });
+
+/** Is sign-up for this role switched on in Admin -> Settings? */
+async function requireOpenSignup(role: SignupRole) {
   const settings = await getSettings();
-  if (role === 'doctor' && !settings.allowDoctorRegistration) return 'Doctor registration is currently closed.';
-  if (role === 'patient' && !settings.allowUserRegistration) return 'Patient registration is currently closed.';
-  return null;
+  const open = role === 'doctor' ? settings.allowDoctorRegistration : settings.allowUserRegistration;
+  if (!open) throw new HttpError(403, `${role === 'doctor' ? 'Doctor' : 'Patient'} registration is currently closed.`);
 }
+
+type NewAccount = Pick<IUser, 'name' | 'email' | 'username' | 'passwordHash' | 'emailVerified' | 'avatar'> & { role: SignupRole };
 
 /** Create the account (+ doctor profile) and send the welcome / admin notifications */
-async function createAccount(data: { name: string; email: string; username: string; passwordHash: string; role: SignupRole; avatar?: string; specialization?: string; experience?: number; fee?: number }) {
-  const user = await User.create({
-    name: data.name,
-    email: data.email,
-    username: data.username,
-    passwordHash: data.passwordHash,
-    role: data.role,
-    avatar: data.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(data.username)}`,
-  });
-
-  if (data.role === 'doctor') {
-    await Doctor.create({
-      user: user._id,
-      specialization: data.specialization || '',
-      experience: data.experience,
-      fee: data.fee,
-      isApproved: false,
-      profileCompleted: false,
-    });
-    notifyNewDoctorRegistration(user.name, user.id, user.email);
+async function createAccount(account: NewAccount, { specialization = 'General Medicine', ...practice }: { specialization?: string; experience?: number; fee?: number } = {}) {
+  const user = await User.create(account);
+  if (account.role === 'doctor') {
+    await Doctor.create({ user: user._id, specialization, ...practice });
+    void notifyNewDoctorRegistration(user.name, user.id, user.email);
   } else {
-    notifyNewPatientRegistration(user.name, user.id, user.email);
-    notifyPatientProfileCompletion(user.id, user.name);
+    void notifyNewPatientRegistration(user.name, user.id, user.email);
+    void notifyPatientProfileCompletion(user.id, user.name);
   }
   return user;
 }
 
-router.post('/signup', async (req, res) => {
-  try {
-    const { name, email, username, password, role, specialization, experience, fee } = req.body;
-    if (!username || !email || !password || !role) {
-      return res.status(400).json({ message: 'Missing required fields' });
-    }
-    if (!SELF_SIGNUP_ROLES.includes(role)) {
-      return res.status(400).json({ message: 'You can sign up as a patient or a doctor' });
-    }
-    const closed = await registrationClosed(role);
-    if (closed) return res.status(403).json({ message: closed });
+router.post('/signup', route(async (req, res) => {
+  allowOnly(`signup:${req.ip}`, 30, 60);
+  const { role } = req.body;
+  if (role !== 'patient' && role !== 'doctor') throw new HttpError(400, 'You can sign up as a patient or a doctor');
+  await requireOpenSignup(role);
 
-    const passwordProblem = await checkPasswordRules(password);
-    if (passwordProblem) return res.status(400).json({ message: passwordProblem });
+  const email = cleanEmail(req.body.email);
+  if (!email) throw new HttpError(400, 'Please enter a valid email address');
+  const password = await newPasswordFrom(req.body.password);
+  const practice = role === 'doctor' ? {
+    specialization: cleanText(req.body.specialization, 80) || undefined,
+    experience: wholeNumber(req.body.experience ?? 0, 0, 70, 'Please enter your years of experience'),
+    fee: wholeNumber(req.body.fee ?? 0, 0, 1_000_000, 'Please enter a valid fee'),
+  } : {};
+  const username = await chosenUsername(req.body.username);
+  if (await User.exists({ email })) throw new HttpError(409, 'Email already registered');
 
-    const existing = await User.findOne({ $or: [{ email }, { username }] });
-    if (existing) {
-      return res.status(409).json({ message: existing.email === email ? 'Email already registered' : 'Username already taken' });
-    }
+  const user = await createAccount({
+    name: cleanText(req.body.name, 100) || username,
+    email,
+    username,
+    passwordHash: await hashPassword(password),
+    emailVerified: false,
+    role,
+  }, practice);
+  res.status(201).json(session(user));
+}));
 
-    const user = await createAccount({
-      name: name || username,
-      email,
-      username,
-      passwordHash: await bcrypt.hash(password, 10),
-      role,
-      specialization,
-      experience: experience ? Number(experience) : undefined,
-      fee: fee ? Number(fee) : undefined,
-    });
+const NO_ACCOUNT = hashPassword();
 
-    return res.status(201).json({ token: signToken(user), user: toSessionUser(user) });
-  } catch (err) {
-    console.error('Signup error:', err);
-    return res.status(500).json({ message: 'Server error' });
-  }
-});
+router.post('/login', route(async (req, res) => {
+  const { email: login, password, role } = req.body;
+  // Only wrong tries count: for this account from here, for this account from anywhere, and for everything from here
+  const name = cleanText(login, 255).toLowerCase();
+  const tries: [string, number][] = [[`login:${req.ip}:${name}`, 10], [`login:${name}`, 50], [`login:${req.ip}`, 100]];
+  for (const [key, limit] of tries) allowOnly(key, limit, 15);
 
-router.post('/login', async (req, res) => {
-  try {
-    const { email, password, role } = req.body;
-    const user = await findByLogin(email); // email or username
-    if (!user) return res.status(401).json({ message: 'Invalid credentials' });
+  const user = await findByLogin(login); // email or username
+  // The same work and the same answer whether or not the account exists
+  const right = await bcrypt.compare(typeof password === 'string' ? password : '', user?.passwordHash ?? (await NO_ACCOUNT));
+  if (!user || !right) throw new HttpError(401, 'Wrong email, username or password');
+  tries.forEach(([key]) => uncount(key));
 
-    // Non-admin users must pick their own role on the login form; admins may pick any
-    if (role && user.role !== role && user.role !== 'admin') {
-      return res.status(401).json({ message: 'Invalid role' });
-    }
+  // Non-admin users must pick their own role on the login form; admins may pick any
+  if (role && user.role !== role && user.role !== 'admin') throw new HttpError(401, `This is a ${user.role} account. Choose "${user.role}" above and try again.`);
+  await refuseBlocked(user, 403);
+  res.json(session(user));
+}));
 
-    const blocked = await blockedReason(user);
-    if (blocked) return res.status(403).json({ message: blocked });
-
-    if (!(await bcrypt.compare(password || '', user.passwordHash))) {
-      return res.status(401).json({ message: 'Invalid credentials' });
-    }
-    return res.json({ token: signToken(user), user: toSessionUser(user) });
-  } catch (err) {
-    return res.status(500).json({ message: 'Server error' });
-  }
-});
+/** What Google says about the person, when the token is real and the address is proven */
+async function readGoogleToken(header = '') {
+  if (!googleAuth) throw new HttpError(503, 'Google sign-in is not available right now');
+  const google = await googleAuth.verifyIdToken(header.replace(/^Bearer /, '')).catch((error) => {
+    throw new HttpError(401, error?.code === 'auth/id-token-expired' ? 'Token expired. Please try again.' : 'Google sign-in failed. Please try again.');
+  });
+  const email = cleanEmail(google.email);
+  if (!email || !google.email_verified) throw new HttpError(403, 'Google has not confirmed this email address');
+  return { email, name: cleanText(google.name, 100) || email.split('@')[0], picture: google.picture };
+}
 
 // Google Sign-in / Sign-up using Firebase ID token
-router.post('/google', async (req, res) => {
-  try {
-    const authHeader = req.headers.authorization || '';
-    const idToken = authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : null;
-    if (!idToken) return res.status(400).json({ message: 'Missing ID token' });
+router.post('/google', route(async (req, res) => {
+  allowOnly(`google:${req.ip}`, 60, 15);
+  const google = await readGoogleToken(req.headers.authorization);
 
-    if (!firebaseAdmin || !firebaseAdmin.auth) {
-      return res.status(500).json({ message: 'Firebase Admin not configured on server. Please contact administrator.' });
-    }
-
-    let decoded;
-    try {
-      decoded = await firebaseAdmin.auth().verifyIdToken(idToken);
-    } catch (err: any) {
-      const expired = err?.code === 'auth/id-token-expired';
-      return res.status(401).json({ message: expired ? 'Token expired. Please try again.' : 'Invalid ID token' });
-    }
-
-    const email = decoded.email;
-    if (!email) return res.status(400).json({ message: 'Email not provided by Google' });
-    const name = decoded.name || email.split('@')[0];
-
-    let user = await User.findOne({ email });
-    const isNewUser = !user;
-
-    if (!user) {
-      const role: SignupRole = req.body.role === 'doctor' ? 'doctor' : 'patient';
-      const closed = await registrationClosed(role);
-      if (closed) return res.status(403).json({ message: closed });
-
-      // Unique username from the Google name
-      const baseUsername = name.replace(/\s+/g, '').toLowerCase();
-      let username = baseUsername;
-      for (let suffix = 1; await User.exists({ username }); suffix++) username = `${baseUsername}${suffix}`;
-
-      user = await createAccount({
-        name,
-        email,
-        username,
-        // Google users sign in with Google; a random password hash keeps password login closed
-        passwordHash: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10),
-        role,
-        avatar: decoded.picture,
-      });
-    }
-
-    const blocked = await blockedReason(user);
-    if (blocked) return res.status(403).json({ message: blocked });
-
-    return res.json({ token: signToken(user), user: toSessionUser(user), isNewUser });
-  } catch (err) {
-    console.error('Google auth error:', err);
-    return res.status(500).json({ message: 'Google sign-in failed. Please try again.' });
+  let user = await User.findOne({ email: google.email });
+  const isNewUser = !user;
+  if (!user) {
+    const role: SignupRole = req.body.role === 'doctor' ? 'doctor' : 'patient';
+    await requireOpenSignup(role);
+    user = await createAccount({
+      name: google.name,
+      email: google.email,
+      username: await usernameFrom(google.name),
+      passwordHash: await hashPassword(),
+      emailVerified: true,
+      role,
+      avatar: google.picture,
+    });
   }
-});
+  await refuseBlocked(user, 403);
+
+  if (user.emailVerified === false) {
+    // Somebody signed up with this address without proving it is theirs: only its owner stays in
+    Object.assign(user, { emailVerified: true, passwordHash: await hashPassword(), passwordChangedAt: new Date() });
+    await user.save();
+    void sendPasswordClosed(user);
+  }
+  res.json({ ...session(user), isNewUser });
+}));
 
 // Get current user profile
-router.get('/me', requireAuth, async (req, res) => {
-  try {
-    const user = await User.findById(req.auth!.userId).select('-passwordHash');
-    if (!user) return res.status(404).json({ message: 'User not found' });
-    
-    // Return user with all profile fields
-    const userResponse = {
-      id: user._id,
-      _id: user._id,
-      name: user.name,
-      email: user.email,
-      username: user.username,
-      role: user.role,
-      superAdmin: user.superAdmin || false,
-      phone: user.phone,
-      avatar: user.avatar,
-      dateOfBirth: user.dateOfBirth,
-      address: user.address,
-      bloodType: user.bloodType,
-      allergies: user.allergies,
-      emergencyContact: user.emergencyContact,
-      gender: user.gender,
-      createdAt: user.createdAt
-    };
-    
-    res.json({ user: userResponse });
-  } catch (err) {
-    return res.status(500).json({ message: 'Server error' });
-  }
+router.get('/me', requireAuth, (req, res) => {
+  res.json({ user: toProfile(req.account!) });
 });
 
-// Update user profile
-router.put('/profile', requireAuth, async (req, res) => {
-  try {
-    // The profile photo is changed only through /api/profile-photo (stored in Cloudinary)
-    const { name, username, phone, dateOfBirth, address, bloodType, allergies, emergencyContact, email, gender } = req.body;
-
-    const updateData: any = {
-      name,
-      phone,
-      dateOfBirth,
-      address,
-      bloodType,
-      allergies,
-      emergencyContact,
-      gender
-    };
-
-    // Allow email update
-    if (email !== undefined) {
-      // Check if email is already in use by another user
-      const existingUser = await User.findOne({ email, _id: { $ne: req.auth!.userId } });
-      if (existingUser) {
-        return res.status(400).json({ message: 'Email already in use' });
-      }
-      updateData.email = email;
-    }
-    
-    // Allow username update
-    if (username !== undefined && username !== '') {
-      // Check if username is already in use by another user
-      const existingUser = await User.findOne({ username, _id: { $ne: req.auth!.userId } });
-      if (existingUser) {
-        return res.status(400).json({ message: 'Username already taken' });
-      }
-      updateData.username = username;
-    }
-    
-    const user = await User.findByIdAndUpdate(
-      req.auth!.userId,
-      updateData,
-      { new: true }
-    ).select('-passwordHash');
-    
-    if (!user) return res.status(404).json({ message: 'User not found' });
-    res.json({ user, message: 'Profile updated successfully' });
-  } catch (err) {
-    return res.status(500).json({ message: 'Server error' });
-  }
-});
+// Update user profile. The photo is changed through /api/profile-photo and the email address through /api/account/email.
+router.put('/profile', requireAuth, route(async (req, res) => {
+  const { body } = req;
+  const user = req.account!;
+  user.set(onlySent({
+    name: cleanText(body.name, 100) || user.name,
+    username: body.username ? await chosenUsername(body.username, user) : user.username,
+    phone: optionalText(body.phone, 20),
+    dateOfBirth: birthDate(body.dateOfBirth),
+    address: optionalText(body.address, 300),
+    bloodType: optionalText(body.bloodType, 10),
+    allergies: optionalText(body.allergies, 500),
+    emergencyContact: optionalText(body.emergencyContact, 100),
+    gender: optionalText(body.gender, 30),
+  }));
+  await user.save();
+  res.json({ user: toProfile(user), message: 'Profile updated successfully' });
+}));
 
 export default router;
-
-
-
-

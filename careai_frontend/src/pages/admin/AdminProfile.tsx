@@ -5,6 +5,7 @@ import { useAccount } from '@/hooks/useAccount';
 import { Panel } from '@/components/kit';
 import SaveBar from '@/components/kit/SaveBar';
 import AccountFields from '@/components/profile/AccountFields';
+import EmailPanel from '@/components/profile/EmailPanel';
 import PasswordPanel from '@/components/profile/PasswordPanel';
 import ProfileHead from '@/components/profile/ProfileHead';
 
@@ -21,6 +22,7 @@ const AdminProfile: React.FC = () => {
         <Panel title="Your details"><div className="grid gap-5 sm:grid-cols-2"><AccountFields bind={bind} /></div></Panel>
         <SaveBar show={dirty} saving={saving} onUndo={reset} />
       </form>
+      <EmailPanel />
       <PasswordPanel />
     </>
   );

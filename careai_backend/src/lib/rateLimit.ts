@@ -1,22 +1,33 @@
-const hits = new Map<string, number[]>();
+import { HttpError } from './httpError.js';
+
+const windows = new Map<string, { count: number; until: number }>();
 
 /**
  * Simple flood protection, kept in memory. Counts this call for `key` and returns true
- * once there have been more than `limit` calls within the last `minutes`.
+ * once there have been more than `limit` calls within `minutes`.
  */
 export function tooMany(key: string, limit: number, minutes: number): boolean {
   const now = Date.now();
-  const recent = (hits.get(key) ?? []).filter((until) => until > now);
-  if (recent.length >= limit) return true;
-  hits.set(key, [...recent, now + minutes * 60_000]);
+  let window = windows.get(key);
+  if (!window || window.until <= now) windows.set(key, (window = { count: 0, until: now + minutes * 60_000 }));
+  if (window.count >= limit) return true;
+  window.count++;
   return false;
 }
 
+/** The same, answered with 429 */
+export function allowOnly(key: string, limit: number, minutes: number, message = 'Too many tries. Please wait a few minutes and try again.') {
+  if (tooMany(key, limit, minutes)) throw new HttpError(429, message);
+}
+
 /** Take back the last call counted for `key`, when it came to nothing */
-export const uncount = (key: string) => hits.set(key, (hits.get(key) ?? []).slice(0, -1));
+export function uncount(key: string) {
+  const window = windows.get(key);
+  if (window?.count) window.count--;
+}
 
 // Forget finished entries, so the map does not grow for ever
 setInterval(() => {
   const now = Date.now();
-  for (const [key, times] of hits) if (times.every((until) => until <= now)) hits.delete(key);
+  for (const [key, { until }] of windows) if (until <= now) windows.delete(key);
 }, 10 * 60_000).unref();

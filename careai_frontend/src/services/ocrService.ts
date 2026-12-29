@@ -153,20 +153,20 @@ interface ServerReading {
   data: ExtractedMedicalData | null;
 }
 
-/** Reads a photo of a document on the server; when that is not possible, the browser reads it */
-export async function analyzeDocument(imageFile: File, onProgress?: (progress: OCRProgress) => void): Promise<ExtractedMedicalData> {
+/** Reads a document on the server; when that is not possible, the browser reads it if it is a photo */
+export async function analyzeDocument(file: File, onProgress?: (progress: OCRProgress) => void): Promise<ExtractedMedicalData> {
   try {
     const body = new FormData();
-    body.append('file', imageFile);
+    body.append('file', file);
     const { text, data } = await apiFetch<ServerReading>('/api/rag/parse-medical-document', { method: 'POST', body });
     return data ?? parseMedicalData(text);
   } catch (error) {
     // 4xx: the file itself is the problem, and the message says what is wrong with it
-    if (error instanceof ApiError && error.status < 500) throw error;
+    if (file.type === 'application/pdf' || (error instanceof ApiError && error.status < 500)) throw error;
     console.error('The server could not read the photo, reading it here:', error);
   }
 
-  const text = await extractTextFromImage(imageFile, onProgress);
+  const text = await extractTextFromImage(file, onProgress);
   onProgress?.({ status: 'AI', progress: 0.9 });
   const sorted = await apiFetch<ServerReading>('/api/rag/parse-medical-document', { method: 'POST', body: JSON.stringify({ text }) }).catch(() => null);
   return sorted?.data ?? parseMedicalData(text);

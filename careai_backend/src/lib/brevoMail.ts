@@ -1,4 +1,5 @@
 import { env } from '../config/env.js';
+import { maskEmail } from './codes.js';
 
 /**
  * Brevo (transactional email API) - the only email sender. The emails themselves are in services/emails.ts.
@@ -57,15 +58,15 @@ export async function sendEmail(message: EmailMessage): Promise<EmailResult> {
     const body: any = await response.json().catch(() => ({}));
     if (!response.ok) {
       const error = `Brevo ${response.status}: ${body?.message || response.statusText}`;
-      console.error(`❌ Email to ${message.to} failed - ${error}`);
+      console.error(`❌ Email to ${maskEmail(message.to)} failed - ${error}`);
       return { sent: false, error };
     }
 
-    console.log(`📧 Email sent to ${message.to} (${message.subject})`);
+    console.log(`📧 Email sent to ${maskEmail(message.to)}`);
     return { sent: true, messageId: body?.messageId };
   } catch (err: any) {
     const error = err?.name === 'TimeoutError' ? 'Brevo request timed out' : err?.message || String(err);
-    console.error(`❌ Email to ${message.to} failed - ${error}`);
+    console.error(`❌ Email to ${maskEmail(message.to)} failed - ${error}`);
     return { sent: false, error };
   }
 }

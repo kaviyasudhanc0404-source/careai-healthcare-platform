@@ -17,9 +17,9 @@ and in how it writes.
 1. The browser posts the question, and up to three files, to `POST .../chat`.
 2. Files are read by the ML service (`/read-file`). Word, text and normal PDF files are read directly; photos and
    scanned PDFs go to a vision model.
-3. The backend collects what Nalan should know about this question. Of the documents, the newest two are given in full,
-   the others as a summary, plus passages found by vector search.
-   For doctors that search runs only when there are more than two documents.
+3. The backend collects what Nalan should know about this question. Of the documents, the newest two are given in full
+   as far as there is room, the others as a summary. Vector search adds the passages about this question that are not
+   shown already, for example the advice at the end of a long report.
 4. One model call returns the answer in Markdown together with the other fields, held to a JSON schema. For doctors the
    schema begins with a hidden check (`CHECKS` in `services/doctorAssistant.ts`): the complaints, every medicine with its
    side effects and what speaks against it, and contradictions between the record and the files.
@@ -27,6 +27,9 @@ and in how it writes.
    a medicine whose side effect the patient already has and does not say so, it adds a line "Check first"
    (`missedRisks`). The last model answers in plain text, so its answers come without this check.
 6. Question and answer are saved together. A question without an answer is never saved; the chat offers "Ask again".
+
+When a patient describes a symptom, the prompt makes Nalan look for related operations, diagnoses, results, medicines and
+doctor's instructions first, and build the answer on them. Chest or heart pain always counts as urgent.
 
 Earlier conversations (`services/earlierChats.ts`): the two closest to the question are given in detail (for a doctor's
 patient also the two newest), and only the questions of the others.
@@ -41,6 +44,26 @@ patient also the two newest), and only the questions of the others.
   or visits with other doctors.
 - When a visit was booked under another name than the account's, the page and Nalan point it out.
 
+## The screen
+
+The arrows in the chat's bar open the chat over the whole window, without the top bar and the dock; the same button or Esc
+goes back (`useBigChat.ts`, `.big-chat` in `index.css`). The chat's bar then lies along the top edge, and the conversation
+stays a column in the middle, so lines never get too long to read. The browser remembers the choice. On very low screens,
+like a phone held sideways, the chat starts big.
+
+## How Nalan writes
+
+Patients get everyday words: the part "Words" of the prompt in `patientAssistant.ts` turns the hospital language of the
+documents into plain sentences. A medical word appears only when the patient needs it, once, in brackets. Doctors get
+clinical language (`doctorAssistant.ts`).
+
+- Before the answer the model fills in hidden fields: what in the file is related, the patient's medicines letter for
+  letter, and hard words with their everyday words. Groq may write fields in alphabetical order, so `askNalan` puts letters
+  in front of the names (`a_language`, `b_title`...) to keep these steps first.
+- Medicines keep the name on the patient's own list. The main model tends to call isosorbide dinitrate "nitroglycerin",
+  so `keepOwnNitrate` puts the right name back, and the library's treatment lines are left out when the patient has a
+  medicine list.
+
 ## Models and limits
 
 | Use | Setting | Default |
@@ -51,7 +74,8 @@ patient also the two newest), and only the questions of the others.
 | Photos and scans | `GROQ_VISION_MODEL` (ML) | `qwen/qwen3.8-27b` |
 | Voice | fixed in `services/groq.ts` | `whisper-large-v3-turbo` |
 
-On Groq's free plan **each model allows 100 requests a day and 8,000 tokens a minute, for all users together**. For
+On Groq's free plan **each model allows 100 requests and 200,000 tokens a day, and 8,000 tokens a minute, for all users
+together**. A patient's answer takes about 6,000 tokens, so that is about 33 answers a day and one a minute per model. For
 real traffic, switch the Groq account to the Developer plan.
 
 | When | Then |

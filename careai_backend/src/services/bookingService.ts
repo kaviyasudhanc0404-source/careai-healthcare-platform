@@ -1,4 +1,6 @@
 import mongoose from 'mongoose';
+import type { Id } from '../lib/db.js';
+import { HttpError } from '../lib/httpError.js';
 import { Appointment, IAppointment, appointmentStart } from '../models/Appointment.js';
 import { IDoctor } from '../models/Doctor.js';
 import { VideoConsultation } from '../models/VideoConsultation.js';
@@ -38,12 +40,6 @@ const RULES: Record<string, { block: number; length: number; step: number }> = {
   phone: { block: 30, length: 30, step: 30 },
 };
 const ruleFor = (type: string) => RULES[type] ?? RULES['in-person'];
-
-export class BookingError extends Error {
-  constructor(public status: number, message: string, public code = 'booking_error') {
-    super(message);
-  }
-}
 
 type Booking = Pick<IAppointment, 'preferredTime' | 'consultationType'>;
 
@@ -86,15 +82,15 @@ function isBookableTime(date: string, time: string): boolean {
 }
 
 export function validateBookingDate(date: unknown): asserts date is string {
-  if (!isValidDate(date)) throw new BookingError(400, 'Please choose a valid date', 'invalid_date');
+  if (!isValidDate(date)) throw new HttpError(400, 'Please choose a valid date', 'invalid_date');
   const today = clinicToday();
-  if (date < today) throw new BookingError(400, 'This date has already passed. Please choose another date.', 'past_date');
+  if (date < today) throw new HttpError(400, 'This date has already passed. Please choose another date.', 'past_date');
   if (date > addDays(today, MAX_DAYS_AHEAD)) {
-    throw new BookingError(400, `Appointments can be booked up to ${MAX_DAYS_AHEAD} days ahead.`, 'too_far');
+    throw new HttpError(400, `Appointments can be booked up to ${MAX_DAYS_AHEAD} days ahead.`, 'too_far');
   }
 }
 
-const activeOn = (filter: Record<string, unknown>, date: string, olderThan?: mongoose.Types.ObjectId, excludeId?: unknown) =>
+const activeOn = (filter: Record<string, unknown>, date: string, olderThan?: mongoose.Types.ObjectId, excludeId?: Id) =>
   Appointment.find({
     ...filter,
     preferredDate: date,
@@ -154,30 +150,30 @@ interface ConflictCheck {
   /** After-insert race check: only appointments created before this one count */
   olderThan?: mongoose.Types.ObjectId;
   /** Reschedule: the appointment being moved */
-  excludeId?: unknown;
+  excludeId?: Id;
 }
 
-/** Throws a BookingError when the appointment would break a rule */
+/** Throws a HttpError when the appointment would break a rule */
 export async function assertNoConflict(c: ConflictCheck): Promise<void> {
   const { doctor, patientId, date, time, type, isNewBooking, olderThan, excludeId } = c;
 
   if (isNewBooking && !olderThan) {
     const hours = workingHours(doctor, date);
-    if (!hours) throw new BookingError(400, `The doctor is not available on ${dayName(date)}s.`, 'day_off');
+    if (!hours) throw new HttpError(400, `The doctor is not available on ${dayName(date)}s.`, 'day_off');
     if (!gridSlots(hours, type).includes(time)) {
-      throw new BookingError(400, 'Please choose one of the listed time slots.', 'invalid_slot');
+      throw new HttpError(400, 'Please choose one of the listed time slots.', 'invalid_slot');
     }
     if (!isBookableTime(date, time)) {
-      throw new BookingError(409, `This time has passed or starts in less than ${MIN_LEAD_MINUTES} minutes. Please choose a later slot.`, 'slot_passed');
+      throw new HttpError(409, `This time has passed or starts in less than ${MIN_LEAD_MINUTES} minutes. Please choose a later slot.`, 'slot_passed');
     }
   }
 
   const doctorBookings = await activeOn({ doctor: doctor._id }, date, olderThan, excludeId);
   if (doctorBookings.some((b) => overlaps(time, type, b))) {
-    throw new BookingError(409, 'This time slot was just booked by someone else. Please choose another time.', 'slot_taken');
+    throw new HttpError(409, 'This time slot was just booked by someone else. Please choose another time.', 'slot_taken');
   }
   if (isNewBooking && doctorBookings.length >= (doctor.maxPatientsPerDay || 8)) {
-    throw new BookingError(409, 'The doctor is fully booked on this date. Please choose another date.', 'fully_booked');
+    throw new HttpError(409, 'The doctor is fully booked on this date. Please choose another date.', 'fully_booked');
   }
 
   const patientBookings = await activeOn({ patient: patientId }, date, olderThan, excludeId)
@@ -185,13 +181,13 @@ export async function assertNoConflict(c: ConflictCheck): Promise<void> {
   const clash = patientBookings.find((b) => overlaps(time, type, b));
   if (clash) {
     const other = (clash.doctor as any)?.user?.name || (clash.doctor as any)?.name || 'another doctor';
-    throw new BookingError(409, `The patient already has an appointment at ${clash.preferredTime} on this date with Dr. ${other}.`, 'patient_busy');
+    throw new HttpError(409, `The patient already has an appointment at ${clash.preferredTime} on this date with Dr. ${other}.`, 'patient_busy');
   }
 
   if (isNewBooking) {
     const { maxAppointmentsPerPatientPerDay } = await getSettings();
     if (patientBookings.length >= maxAppointmentsPerPatientPerDay) {
-      throw new BookingError(409, `You can book at most ${maxAppointmentsPerPatientPerDay} appointments per day. Please choose another date or cancel one.`, 'daily_limit');
+      throw new HttpError(409, `You can book at most ${maxAppointmentsPerPatientPerDay} appointments per day. Please choose another date or cancel one.`, 'daily_limit');
     }
     const sameDoctor = await Appointment.exists({
       patient: patientId,
@@ -201,13 +197,13 @@ export async function assertNoConflict(c: ConflictCheck): Promise<void> {
       ...(olderThan ? { _id: { $lt: olderThan } } : {}),
     });
     if (sameDoctor) {
-      throw new BookingError(409, 'You already have an active appointment with this doctor. Please wait until it is completed or cancelled.', 'already_booked');
+      throw new HttpError(409, 'You already have an active appointment with this doctor. Please wait until it is completed or cancelled.', 'already_booked');
     }
   }
 }
 
 /** Close the video session of an appointment that will not take place */
-export async function cancelVideoSession(appointmentId: unknown, reason: string) {
+export async function cancelVideoSession(appointmentId: Id, reason: string) {
   await VideoConsultation.updateOne(
     { appointment: appointmentId, status: { $in: ['scheduled', 'waiting'] } },
     { status: 'cancelled', cancellationReason: reason },
@@ -224,7 +220,7 @@ const confirmedIsOver = (visit: Pick<IAppointment, 'preferredDate' | 'preferredT
  * Visits that are booked with a doctor right now, soonest first: accepted, and not finished, cancelled or long over.
  * Only during such a visit may the doctor open the patient's record.
  */
-export async function currentVisits(doctor: { _id: unknown; isApproved?: boolean }, patientId?: unknown) {
+export async function currentVisits(doctor: { _id: Id; isApproved?: boolean }, patientId?: Id) {
   if (!doctor.isApproved) return [];
   const visits = await Appointment.find({ doctor: doctor._id, status: 'confirmed', ...(patientId ? { patient: patientId } : {}) })
     .select('patient patientName patientAge preferredDate preferredTime consultationType symptoms notes')
@@ -235,7 +231,7 @@ export async function currentVisits(doctor: { _id: unknown; isApproved?: boolean
 export type CurrentVisit = Awaited<ReturnType<typeof currentVisits>>[number];
 
 /** Requests this doctor has not answered yet */
-export async function countWaiting(doctorId: unknown): Promise<number> {
+export async function countWaiting(doctorId: Id): Promise<number> {
   const requests = await Appointment.find({ doctor: doctorId, status: 'pending', preferredDate: { $gte: clinicToday() } }).select('preferredDate preferredTime').lean();
   return requests.filter((visit) => startOf(visit) > Date.now()).length;
 }

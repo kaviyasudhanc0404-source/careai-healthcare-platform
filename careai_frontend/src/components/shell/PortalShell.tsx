@@ -30,7 +30,7 @@ const PortalShell: React.FC<PortalShellProps> = ({ useNav, bell }) => {
     <div className="relative min-h-[100dvh] overflow-x-clip">
       <Lights className="fixed" />
 
-      <header className="sticky top-0 z-30 border-b border-transparent bg-background/60 backdrop-blur-xl">
+      <header className="shell-bar sticky top-0 z-30 border-b border-transparent bg-background/60 backdrop-blur-xl">
         <div className="container-page flex h-[4.25rem] items-center gap-2 sm:gap-3">
           <Link to={items[0].href} className="flex items-center gap-3" aria-label="Go to your dashboard">
             <Logo />
@@ -67,7 +67,7 @@ const PortalShell: React.FC<PortalShellProps> = ({ useNav, bell }) => {
         </div>
       </header>
 
-      <main key={pathname} className="container-page relative animate-in fade-in pb-36 pt-4 duration-300 sm:pt-6">
+      <main key={pathname} className="container-page relative animate-in fade-in pb-36 pt-4 transition-none duration-300 sm:pt-6">
         <Suspense fallback={<BrandLoader />}>
           <Outlet />
         </Suspense>

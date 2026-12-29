@@ -29,14 +29,14 @@ const VoiceBar: React.FC<{ recorder: ReturnType<typeof useRecorder> }> = ({ reco
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') cancel();
-      if (event.key === 'Enter' && listening) {
-        event.preventDefault();
-        finish();
-      }
+      const act = { Escape: cancel, Enter: listening && finish }[event.key];
+      if (!act) return;
+      event.preventDefault();
+      act();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // Before the page's own keys: Escape must not also close the bigger chat
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [cancel, finish, listening]);
 
   const left = MAX_SECONDS - seconds;

@@ -5,6 +5,7 @@ Deploy:        fastapi deploy
 """
 import hmac
 import os
+import threading
 from contextlib import asynccontextmanager
 from typing import Any, Optional
 
@@ -29,9 +30,12 @@ from rag_service import rag_service  # noqa: E402
 INTERNAL_API_KEY = os.getenv('ML_SERVICE_API_KEY', '')
 RUNNING_IN_CLOUD = bool(os.getenv('FASTAPICLOUD_DEPLOYMENT_ID'))
 # Origins allowed to call /api/predict from the browser (comma-separated), e.g. https://nalvia.vercel.app
-CORS_ORIGINS = [o.strip() for o in os.getenv('CORS_ORIGINS', '*').split(',') if o.strip()]
+CORS_ORIGINS = [o.strip() for o in os.getenv('CORS_ORIGINS', 'http://localhost:8080').split(',') if o.strip()]
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 IMAGE_EXTENSIONS = ('.png', '.jpg', '.jpeg')
+# /api/predict is open to everybody and one photo is checked at a time. Only this many may wait, so a flood of
+# photos cannot take the memory and the threads the backend's requests need.
+predictions = threading.BoundedSemaphore(8)
 
 
 @asynccontextmanager
@@ -46,8 +50,9 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title='Nalvia ML Service', lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=['*'], allow_headers=['*'])
+# The API pages (/docs) are for development only
+app = FastAPI(title='Nalvia ML Service', lifespan=lifespan, **({'docs_url': None, 'redoc_url': None, 'openapi_url': None} if RUNNING_IN_CLOUD else {}))
+app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=['GET', 'POST'])
 
 
 # The backend and frontend read errors as {"error": "..."}
@@ -66,7 +71,7 @@ async def validation_error(_request, exc: RequestValidationError):
 @app.exception_handler(Exception)
 async def unexpected_error(_request, exc: Exception):
     print(f'❌ {type(exc).__name__}: {exc}')
-    return JSONResponse({'error': f'ML service error: {exc}'}, status_code=500)
+    return JSONResponse({'error': 'Something went wrong. Please try again.'}, status_code=500)
 
 
 # ---------------- Public ----------------
@@ -86,20 +91,22 @@ def predict(image: UploadFile = File(...)):
     data = image.file.read(MAX_IMAGE_BYTES + 1)
     if len(data) > MAX_IMAGE_BYTES:
         raise HTTPException(413, 'Image size should be less than 10MB')
+    if not predictions.acquire(blocking=False):
+        raise HTTPException(503, 'Many photos are being checked right now. Please try again in a minute.')
     try:
         return {'success': True, 'prediction': skin_model.predict(data)}
     except ValueError as e:
         raise HTTPException(400, str(e))
+    finally:
+        predictions.release()
 
 
 # ---------------- Backend only ----------------
 
 def require_backend(x_internal_key: Optional[str] = Header(default=None)):
     if not INTERNAL_API_KEY:
-        if RUNNING_IN_CLOUD:
-            raise HTTPException(503, 'ML_SERVICE_API_KEY is not configured')
-        return  # local development without a key
-    if not hmac.compare_digest(x_internal_key or '', INTERNAL_API_KEY):
+        raise HTTPException(503, 'ML_SERVICE_API_KEY is not configured')
+    if not hmac.compare_digest((x_internal_key or '').encode(), INTERNAL_API_KEY.encode()):
         raise HTTPException(403, 'Forbidden')
 
 

@@ -1,41 +1,34 @@
-import admin from 'firebase-admin';
 import fs from 'fs';
 import path from 'path';
+import { cert, initializeApp } from 'firebase-admin/app';
+import { getAuth, type Auth } from 'firebase-admin/auth';
 
-const keyPath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH;
+/** Checks Google sign-ins. Null when no service account is set up; Google sign-in is then switched off. */
+export const googleAuth: Auth | null = connect();
 
-let firebaseAdmin: typeof admin | null = null;
-
-if (keyPath) {
-  try {
-    const fullPath = path.resolve(process.cwd(), keyPath);
-    const raw = fs.readFileSync(fullPath, 'utf8');
-    const serviceAccount = JSON.parse(raw);
-    
-    if (!admin.apps.length) {
-      admin.initializeApp({
-        credential: admin.credential.cert(serviceAccount as admin.ServiceAccount),
-      });
-    }
-    firebaseAdmin = admin;
-    console.log('✓ Firebase Admin SDK initialized successfully');
-  } catch (err) {
-    console.warn('⚠ Failed to initialize Firebase Admin SDK:', err);
+function connect(): Auth | null {
+  const keyPath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH;
+  if (!keyPath) {
+    console.warn('⚠️ FIREBASE_SERVICE_ACCOUNT_PATH not set - Google sign-in is off');
+    return null;
   }
-} else {
-  console.warn('⚠ FIREBASE_SERVICE_ACCOUNT_PATH not set - Firebase Admin not initialized');
-  console.warn('  Google authentication will not work without Firebase Admin SDK');
+  try {
+    const key = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), keyPath), 'utf8'));
+    return getAuth(initializeApp({ credential: cert(key) }));
+  } catch (error) {
+    // Only the message: the error object can hold parts of the key file
+    console.warn('⚠️ Google sign-in is off, the service account could not be used:', (error as Error).message);
+    return null;
+  }
 }
 
 /** Remove the record that Google sign-in left in Firebase. Accounts made with a password have none. */
 export async function deleteGoogleSignIn(email: string): Promise<void> {
-  if (!firebaseAdmin) return;
+  if (!googleAuth) return;
   try {
-    const { uid } = await firebaseAdmin.auth().getUserByEmail(email);
-    await firebaseAdmin.auth().deleteUser(uid);
+    const { uid } = await googleAuth.getUserByEmail(email);
+    await googleAuth.deleteUser(uid);
   } catch (error: any) {
     if (error?.code !== 'auth/user-not-found') throw error;
   }
 }
-
-export default firebaseAdmin;

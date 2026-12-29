@@ -38,6 +38,9 @@ To add an email, add a function to `services/emails.ts`. The design comes with i
 | Visit code | The doctor finishes a visit |
 | Password code | Someone uses "Forgot password?" |
 | Password changed | After any password change |
+| Email code | Someone changes their email address (goes to the new address) |
+| Email changed | After that change (goes to the old address) |
+| Password closed | Google confirms an address whose account had an unconfirmed password |
 | Deletion code, account deleted | Someone deletes their account |
 | Account suspended or removed | An admin decides it |
 | Notice | An admin sends a notification by email, or decides on a doctor profile |

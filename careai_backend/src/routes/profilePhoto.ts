@@ -1,5 +1,7 @@
 import express, { Response } from 'express';
+import { allowOnly } from '../lib/rateLimit.js';
 import { requireAuth } from '../middleware/auth.js';
+import { route } from '../middleware/errors.js';
 import { singleFileUpload } from '../middleware/upload.js';
 import { User } from '../models/User.js';
 import { deleteAvatar, isCloudinaryConfigured, isSamePhoto, uploadAvatar } from '../lib/cloudinary.js';
@@ -17,8 +19,9 @@ function storageUnavailable(res: Response) {
   return res.status(503).json({ message: 'Photo storage is not available right now. Please try later.' });
 }
 
-router.put('/', requireAuth, uploadPhoto, async (req, res) => {
+router.put('/', requireAuth, uploadPhoto, route(async (req, res) => {
   if (!isCloudinaryConfigured()) return storageUnavailable(res);
+  allowOnly(`photo:${req.auth!.userId}`, 10, 10);
   if (!req.file) return res.status(400).json({ message: 'Please choose a photo to upload' });
 
   const userId = req.auth!.userId;
@@ -38,7 +41,7 @@ router.put('/', requireAuth, uploadPhoto, async (req, res) => {
     console.error('Profile photo upload failed:', err?.message || err);
     res.status(502).json({ message: 'Could not save the photo. Please try again.' });
   }
-});
+}));
 
 router.delete('/', requireAuth, async (req, res) => {
   if (!isCloudinaryConfigured()) return storageUnavailable(res);

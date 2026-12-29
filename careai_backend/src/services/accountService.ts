@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import { Appointment, appointmentStart } from '../models/Appointment.js';
 import { ChatSession } from '../models/ChatSession.js';
 import { Doctor } from '../models/Doctor.js';
@@ -21,9 +22,12 @@ import { deleteNotificationsAbout, notifyUsers } from './notificationService.js'
 import { updateDoctorRating } from './ratingService.js';
 import { APPOINTMENT_PARTIES } from './videoSessionService.js';
 
+/** Without a password (Google users) nobody knows the one behind it, which keeps password login closed */
+export const hashPassword = (password = crypto.randomBytes(32).toString('hex')) => bcrypt.hash(password, 10);
+
 /** Save a new password, sign out every older session and tell the owner by email */
 export async function setPassword(user: IUser, password: string): Promise<void> {
-  user.passwordHash = await bcrypt.hash(password, 10);
+  user.passwordHash = await hashPassword(password);
   user.passwordChangedAt = new Date();
   await user.save();
   await removeCodes(user, 'password');

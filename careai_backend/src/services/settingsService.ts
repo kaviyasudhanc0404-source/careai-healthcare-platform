@@ -1,3 +1,4 @@
+import { HttpError } from '../lib/httpError.js';
 import { SystemSettings, ISystemSettings } from '../models/SystemSettings.js';
 
 /**
@@ -37,13 +38,17 @@ export async function getPublicSettings() {
   };
 }
 
-/** Check a new password against the admin's rules. Returns an error message, or null when it is fine. */
-export async function checkPasswordRules(password: string): Promise<string | null> {
+/** Check a new password against the admin's rules. Returns it, or refuses it with what is missing. */
+export async function newPasswordFrom(input: unknown): Promise<string> {
+  const password = typeof input === 'string' ? input : '';
+  // bcrypt reads no further, so the rest of a longer one would not count
+  if (Buffer.byteLength(password) > 72) throw new HttpError(400, 'Password must be shorter than 72 characters');
   const s = await getSettings();
   const missing: string[] = [];
-  if (!password || password.length < s.passwordMinLength) missing.push(`at least ${s.passwordMinLength} characters`);
+  if (password.length < s.passwordMinLength) missing.push(`at least ${s.passwordMinLength} characters`);
   if (s.passwordRequireUppercase && !/[A-Z]/.test(password)) missing.push('an uppercase letter');
   if (s.passwordRequireNumbers && !/\d/.test(password)) missing.push('a number');
   if (s.passwordRequireSymbols && !/[^A-Za-z0-9]/.test(password)) missing.push('a symbol');
-  return missing.length ? `Password must contain ${missing.join(', ')}` : null;
+  if (missing.length) throw new HttpError(400, `Password must contain ${missing.join(', ')}`);
+  return password;
 }

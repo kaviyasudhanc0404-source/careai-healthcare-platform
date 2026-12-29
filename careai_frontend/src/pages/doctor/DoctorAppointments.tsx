@@ -114,10 +114,10 @@ const FinishDialog: React.FC<VisitDialogProps> = ({ visit, onClose, onDone }) =>
   const { busy, run } = useBusy();
 
   const send = () => run(async () => {
-    const res = await apiFetch<{ message: string; email: string; otp?: string; emailSent?: boolean; emailError?: string }>(`/api/appointments/${visit._id}/generate-otp`, { method: 'POST' });
+    const res = await apiFetch<{ message: string; email: string; otp?: string; emailSent?: boolean }>(`/api/appointments/${visit._id}/generate-otp`, { method: 'POST' });
     setSentTo(res.email);
     if (res.emailSent) toast.success(res.message);
-    else toast.warning(res.otp ? `The email could not be sent. The code is ${res.otp}` : 'The email could not be sent', { description: res.emailError, duration: 15_000 });
+    else toast.warning(res.otp ? `The email could not be sent. The code is ${res.otp}` : 'The email could not be sent', { duration: 15_000 });
   });
   const verify = () => run(async () => {
     await apiFetch(`/api/appointments/${visit._id}/verify-otp`, { method: 'POST', body: JSON.stringify({ otp: code }) });

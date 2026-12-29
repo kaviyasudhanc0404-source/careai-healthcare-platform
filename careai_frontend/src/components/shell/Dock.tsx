@@ -87,7 +87,7 @@ const Dock: React.FC<{ items: NavItem[] }> = ({ items }) => {
         aria-label="Main"
         onMouseMove={(e) => pointerX.set(e.clientX)}
         onMouseLeave={() => pointerX.set(Number.POSITIVE_INFINITY)}
-        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-[1.9rem] border border-ink-foreground/15 bg-ink/90 text-ink-foreground shadow-[0_24px_60px_-20px_hsl(var(--glow-1)/0.55)] backdrop-blur-xl lg:inset-x-0 lg:w-fit lg:max-w-[calc(100vw-2rem)]"
+        className="shell-bar fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-[1.9rem] border border-ink-foreground/15 bg-ink/90 text-ink-foreground shadow-[0_24px_60px_-20px_hsl(var(--glow-1)/0.55)] backdrop-blur-xl lg:inset-x-0 lg:w-fit lg:max-w-[calc(100vw-2rem)]"
       >
         <AnimatePresence initial={false}>
           {open && (

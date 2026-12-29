@@ -1,8 +1,8 @@
 import { Request, Response, Router } from 'express';
 import { isValidObjectId, type Model, type UpdateQuery } from 'mongoose';
 import { getSignedFileUrl } from '../lib/b2Storage.js';
-import { ChatProblem } from '../lib/chatProblem.js';
 import { tooMany } from '../lib/rateLimit.js';
+import { route } from '../middleware/errors.js';
 import { manyFilesUpload } from '../middleware/upload.js';
 import type { IChatAttachment, IChatMessage, IConversation } from '../models/ChatSession.js';
 import type { Turn } from '../services/assistant.js';
@@ -24,18 +24,6 @@ const notFound = (res: Response) => res.status(404).json({ message: 'This conver
 const publicFile = ({ id, fileName, mimeType, size, fileKey }: IChatAttachment) => ({ id, fileName, mimeType, size, hasFile: Boolean(fileKey) });
 const publicMessage = ({ role, content, timestamp, attachments, doctorRecommendations, urgency, conditions, followUps, recordsUsed }: IChatMessage) =>
   ({ role, content, timestamp, attachments: attachments?.map(publicFile), doctorRecommendations, urgency, conditions, followUps, recordsUsed });
-
-/** Runs a route and turns every failure into a message the chat can show */
-export const route = (work: (req: Request, res: Response) => Promise<unknown>) => async (req: Request, res: Response) => {
-  try {
-    await work(req, res);
-  } catch (error) {
-    if (res.headersSent || res.destroyed) return; // the person pressed stop or left
-    if (error instanceof ChatProblem) return res.status(error.status).json({ message: error.message });
-    console.error(`${req.method} ${req.originalUrl} failed:`, error);
-    res.status(500).json({ message: 'Something went wrong. Please try again.' });
-  }
-};
 
 interface ChatRoutes<Session extends IConversation> {
   sessions: Model<Session>;
@@ -126,7 +114,7 @@ export function addChatRoutes<Session extends IConversation>(router: Router, { s
       const messages: IChatMessage[] = [{ role: 'user', content: question, timestamp: askedAt, ...(attachments.length && { attachments }) }, answered];
       const session = saved
         ? await sessions.findByIdAndUpdate(saved._id, { $push: { messages: { $each: messages } } } as UpdateQuery<Session>).select('_id')
-        : await sessions.create({ ...owner(req, res), ...start, title: title || titleOf(message || files[0].originalname), messages });
+        : await sessions.create({ ...owner(req, res), ...start, title: title || titleOf(message || files[0].originalname), messages } as Parameters<typeof sessions.create>[0]) as unknown as Session;
       if (!session) return notFound(res); // deleted in another window while the answer was written
       kept = true;
       res.json({ sessionId: session.id, files: attachments.map(publicFile), reply: publicMessage(answered) });

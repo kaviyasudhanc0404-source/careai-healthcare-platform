@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { DOCUMENT_KINDS } from './document';
 import Findings from './Findings';
 
-const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const MAX_MB = 10;
 
 const stageText = (progress: OCRProgress | null) => {
@@ -19,7 +19,7 @@ const stageText = (progress: OCRProgress | null) => {
   return progress?.status === 'AI' ? 'Sorting what it says' : 'Reading the page';
 };
 
-/** Photo of a report, reading it, checking what was read, then saving both */
+/** Photo or PDF of a report, reading it, checking what was read, then saving both */
 const AddDocument: React.FC<{ onClose: () => void; onSaved: () => void }> = ({ onClose, onSaved }) => {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -32,10 +32,10 @@ const AddDocument: React.FC<{ onClose: () => void; onSaved: () => void }> = ({ o
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
   const choose = (next: File) => {
-    if (!TYPES.includes(next.type)) return void toast.error('Choose a JPG, PNG or WebP photo');
-    if (next.size > MAX_MB * 1024 * 1024) return void toast.error(`The photo must be smaller than ${MAX_MB} MB`);
+    if (!TYPES.includes(next.type)) return void toast.error('Choose a JPG, PNG, WebP or PDF file');
+    if (next.size > MAX_MB * 1024 * 1024) return void toast.error(`The file must be smaller than ${MAX_MB} MB`);
     setFile(next);
-    setPreview(URL.createObjectURL(next));
+    setPreview(next.type.startsWith('image/') ? URL.createObjectURL(next) : null);
     setFound(null);
   };
 
@@ -46,7 +46,7 @@ const AddDocument: React.FC<{ onClose: () => void; onSaved: () => void }> = ({ o
       setFound(await analyzeDocument(file, setProgress));
     } catch (error) {
       console.error('Reading the document failed:', error);
-      toast.error('The photo could not be read', { description: error instanceof ApiError ? error.message : 'Try again with a sharper, flatter photo.' });
+      toast.error('The document could not be read', { description: error instanceof ApiError ? error.message : 'Try again with a sharper, flatter photo.' });
     } finally {
       setBusy(null);
       setProgress(null);
@@ -78,11 +78,11 @@ const AddDocument: React.FC<{ onClose: () => void; onSaved: () => void }> = ({ o
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent className="max-w-4xl">
         <DialogTitle>Add a document</DialogTitle>
-        <DialogDescription>A flat, sharp photo of one page reads best.</DialogDescription>
+        <DialogDescription>A PDF from the hospital, or a flat, sharp photo of one page.</DialogDescription>
         <div className="grid gap-6 md:grid-cols-2">
           <PhotoDrop
-            preview={preview} scanning={busy === 'reading'} onFile={choose} accept={TYPES.join(',')}
-            title="Show the page" hint={`JPG, PNG or WebP, up to ${MAX_MB} MB`} alt="Your document" className="min-h-[20rem] md:min-h-[26rem]"
+            preview={preview} chosen={file?.name} scanning={busy === 'reading'} onFile={choose} accept={TYPES.join(',')}
+            title="Show the page" hint={`JPG, PNG, WebP or PDF, up to ${MAX_MB} MB`} alt="Your document" className="min-h-[20rem] md:min-h-[26rem]"
           />
           <div className="flex flex-col justify-center" aria-live="polite">
             {busy === 'reading' ? (
@@ -90,15 +90,15 @@ const AddDocument: React.FC<{ onClose: () => void; onSaved: () => void }> = ({ o
             ) : found ? (
               <div className="animate-fade-up space-y-6">
                 <div className="max-h-80 overflow-y-auto"><Findings data={found} /></div>
-                <p className="text-sm text-muted-foreground">Compare this with the paper. Reading from a photo can go wrong.</p>
+                <p className="text-sm text-muted-foreground">Compare this with the paper. Reading can go wrong.</p>
                 <div className="flex flex-wrap gap-2"><Button size="lg" onClick={save} disabled={!!busy}>{busy ? 'Saving' : 'Save document'}</Button><Button size="lg" variant="ghost" onClick={read} disabled={!!busy}>Read again</Button></div>
               </div>
             ) : (
               <div className="space-y-5">
                 <Field label="What is it?"><Choice value={type} onChange={setType} options={Object.entries(DOCUMENT_KINDS).map(([value, { label }]) => ({ value, label }))} /></Field>
                 <Field label="Note" hint="Optional, for example who gave it to you"><Input value={notes} maxLength={300} onChange={(e) => setNotes(e.target.value)} /></Field>
-                <Button size="lg" className="w-full" onClick={read} disabled={!file}>Read this page</Button>
-                <p className="text-sm text-muted-foreground">{ASSISTANT} uses what it reads to answer your questions. The photo itself opens only for you.</p>
+                <Button size="lg" className="w-full" onClick={read} disabled={!file}>Read this document</Button>
+                <p className="text-sm text-muted-foreground">{ASSISTANT} uses what it reads to answer your questions. The file itself opens only for you.</p>
               </div>
             )}
           </div>

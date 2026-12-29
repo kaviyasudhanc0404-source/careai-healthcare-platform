@@ -1,4 +1,4 @@
-import type { FilterQuery, Model } from 'mongoose';
+import type { QueryFilter, Model } from 'mongoose';
 import type { IConversation } from '../models/ChatSession.js';
 import { clip, day, lines } from './medicalRecord.js';
 
@@ -16,7 +16,7 @@ interface PastChat {
  * The newest conversations, each with its beginning and its end: a case is described at the beginning
  * and decided at the end. The database already shortens the texts.
  */
-export const earlierChats = (sessions: Model<any>, filter: FilterQuery<IConversation>) => sessions.aggregate<PastChat>([
+export const earlierChats = (sessions: Model<any>, filter: QueryFilter<IConversation>) => sessions.aggregate<PastChat>([
   { $match: { ...filter, isActive: true, 'messages.0': { $exists: true } } },
   { $sort: { updatedAt: -1 } },
   { $limit: 40 },
@@ -32,6 +32,17 @@ export const earlierChats = (sessions: Model<any>, filter: FilterQuery<IConversa
     } } },
   } },
 ]);
+
+const bare = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{M}\d]+/gu, ' ').trim();
+/**
+ * Messages without the times the same question was asked before: next to its old answer the model would only copy it.
+ * Questions with files stay, because their text is needed. `query` may hold several questions, one per line.
+ */
+export function withoutRepeats<T extends { role: string; content: string; attachments?: unknown[]; files?: unknown[] }>(messages: T[], query: string): T[] {
+  const asked = new Set([query, ...query.split('\n')].map(bare).filter(Boolean));
+  const again = (message?: T) => message?.role === 'user' && !message.attachments?.length && !message.files?.length && asked.has(bare(message.content));
+  return messages.filter((message, i) => !again(message) && !(message.role === 'assistant' && again(messages[i - 1])));
+}
 
 /** Words that say nothing about the subject of a medical question */
 const COMMON = new Set('what which when where with without from this that these those have having should would could does about give tell show explain list please need want also more most best first line patient patients doctor treatment diagnosis symptom symptoms report results test tests medicine medicines year years possible cause causes suspected before after'.split(' '));

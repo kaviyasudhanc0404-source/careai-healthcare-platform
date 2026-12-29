@@ -10,6 +10,7 @@ export interface IChatMessage {
 }
 
 export interface IAppointment extends Document {
+  id: string;
   patient: mongoose.Types.ObjectId;
   doctor: mongoose.Types.ObjectId;
   patientName: string;
@@ -65,9 +66,10 @@ AppointmentSchema.index({ status: 1, preferredDate: 1 });
 
 export const Appointment = mongoose.model<IAppointment>('Appointment', AppointmentSchema);
 
-/** populate() option: the appointment's doctor together with the doctor's user account */
+/** populate() option: what the other side of a visit may know about the doctor */
 export const DOCTOR_WITH_USER = {
   path: 'doctor',
+  select: 'user name specialization fee',
   populate: { path: 'user', select: 'name email avatar' },
 };
 

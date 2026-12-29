@@ -14,13 +14,14 @@ import { Choice, Field, Stars, TagInput } from '@/components/kit/form';
 import SaveBar from '@/components/kit/SaveBar';
 import { GENDERS } from '@/components/profile/options';
 import DeleteAccountPanel from '@/components/profile/DeleteAccountPanel';
+import EmailPanel from '@/components/profile/EmailPanel';
 import PasswordPanel from '@/components/profile/PasswordPanel';
 import ProfileHead from '@/components/profile/ProfileHead';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 
 const EMPTY = {
-  name: '', email: '', phone: '', dateOfBirth: '', gender: '', upiId: '', address: '', specialization: '',
+  name: '', phone: '', dateOfBirth: '', gender: '', upiId: '', address: '', specialization: '',
   experience: '' as string | number, fee: '' as string | number, bio: '', education: '',
   languages: [] as string[], certifications: [] as string[],
 };
@@ -51,11 +52,11 @@ const DoctorProfile: React.FC = () => {
     e.preventDefault();
     setSaving(true);
     try {
-      const { name, email, phone, specialization } = values;
+      const { name, phone, specialization } = values;
       const experience = Number(values.experience) || 0;
       const fee = Number(values.fee) || 0;
       await apiFetch('/api/doctors/profile', { method: 'PUT', body: JSON.stringify({ ...values, experience, fee }) });
-      updateUser({ name, email, phone, specialization, experience, fee });
+      updateUser({ name, phone, specialization, experience, fee });
       toast.success('Profile saved');
       await load();
     } catch (error) {
@@ -90,8 +91,7 @@ const DoctorProfile: React.FC = () => {
           </Panel>
           <Panel title="Your account" className="lg:col-span-5">
             <div className="space-y-5">
-              <Field label="Full name" required><Input autoComplete="name" required {...bind('name')} /></Field>
-              <Field label="Email" required hint={doctor.username && `You can also sign in as ${doctor.username}`}><Input type="email" autoComplete="email" required {...bind('email')} /></Field>
+              <Field label="Full name" required hint={doctor.username && `You can sign in as ${doctor.username}`}><Input autoComplete="name" required {...bind('name')} /></Field>
               <Field label="Phone" required><Input type="tel" autoComplete="tel" placeholder="+91" {...bind('phone')} /></Field>
               <Field label="Date of birth"><Input type="date" max={format(new Date(), 'yyyy-MM-dd')} {...bind('dateOfBirth')} /></Field>
               <Field label="Gender"><Choice value={values.gender} onChange={(value) => set('gender', value)} options={GENDERS} /></Field>
@@ -101,6 +101,7 @@ const DoctorProfile: React.FC = () => {
         </div>
         <SaveBar show={dirty} saving={saving} onUndo={reset} />
       </form>
+      <EmailPanel />
       <PasswordPanel />
       <DeleteAccountPanel role="doctor" />
     </>

@@ -1,164 +1,62 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
+import { HttpError } from '../lib/httpError.js';
+import { cleanText } from '../lib/input.js';
+import { allowOnly } from '../lib/rateLimit.js';
 import { requireAuth } from '../middleware/auth.js';
-import Message from '../models/Message.js';
+import { route } from '../middleware/errors.js';
+import { checkIds } from '../middleware/safeInput.js';
 import { Appointment } from '../models/Appointment.js';
 import { Doctor } from '../models/Doctor.js';
+import Message from '../models/Message.js';
 
+/** Messages between the patient and the doctor of one appointment. Nobody else can read or write them. */
 const router = Router();
+router.use(requireAuth);
+checkIds(router, 'appointmentId');
 
-// Get messages for a specific appointment
-router.get('/appointment/:appointmentId', requireAuth, async (req, res) => {
-  try {
-    const { appointmentId } = req.params;
-    
-    // Verify user has access to this appointment
-    const appointment = await Appointment.findById(appointmentId).populate('doctor', 'user');
-    
-    if (!appointment) {
-      return res.status(404).json({ message: 'Appointment not found' });
-    }
-    
-    const userId = req.auth!.userId;
-    const isPatient = appointment.patient && appointment.patient.toString() === userId;
-    const isDoctor = appointment.doctor && (appointment.doctor as any).user && (appointment.doctor as any).user.toString() === userId;
-    
-    if (!isPatient && !isDoctor) {
-      console.log('Access denied - userId:', userId, 'patient:', appointment.patient?.toString(), 'doctor.user:', (appointment.doctor as any).user?.toString());
-      return res.status(403).json({ message: 'Access denied' });
-    }
-    
-    const messages = await Message.find({ appointment: appointmentId })
-      .populate('sender', 'name avatar')
-      .sort({ createdAt: 1 });
-    
-    res.json({ messages });
-  } catch (error) {
-    console.error('Error fetching messages:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
+/** Appointments of the signed-in person, as the patient or as the doctor */
+async function ownVisits({ auth }: Request) {
+  if (auth!.role !== 'doctor') return { patient: auth!.userId };
+  return { doctor: (await Doctor.findOne({ user: auth!.userId }).select('_id'))?._id ?? null };
+}
 
-// Send a message
-router.post('/appointment/:appointmentId', requireAuth, async (req, res) => {
-  try {
-    const { appointmentId } = req.params;
-    const { content } = req.body;
-    
-    if (!content || content.trim().length === 0) {
-      return res.status(400).json({ message: 'Message content is required' });
-    }
-    
-    // Verify user has access to this appointment
-    const appointment = await Appointment.findById(appointmentId).populate('doctor', 'user');
-    
-    if (!appointment) {
-      return res.status(404).json({ message: 'Appointment not found' });
-    }
-    
-    const userId = req.auth!.userId;
-    const isPatient = appointment.patient && appointment.patient.toString() === userId;
-    const isDoctor = appointment.doctor && (appointment.doctor as any).user && (appointment.doctor as any).user.toString() === userId;
-    
-    if (!isPatient && !isDoctor) {
-      return res.status(403).json({ message: 'Access denied' });
-    }
-    
-    const message = await Message.create({
-      appointment: appointmentId,
-      sender: userId,
-      content: content.trim(),
-      senderRole: isPatient ? 'patient' : 'doctor'
-    });
-    
-    const populatedMessage = await Message.findById(message._id)
-      .populate('sender', 'name avatar');
-    
-    res.status(201).json({ message: populatedMessage });
-  } catch (error) {
-    console.error('Error sending message:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
+async function requireOwnVisit(req: Request) {
+  const visit = await Appointment.findOne({ _id: req.params.appointmentId, ...(await ownVisits(req)) }).select('status');
+  if (!visit) throw new HttpError(404, 'Appointment not found');
+  return visit;
+}
 
-// Mark messages as read
-router.put('/appointment/:appointmentId/read', requireAuth, async (req, res) => {
-  try {
-    const { appointmentId } = req.params;
-    const userId = req.auth!.userId;
-    
-    // Verify user has access
-    const appointment = await Appointment.findById(appointmentId).populate('doctor', 'user');
-    if (!appointment) {
-      return res.status(404).json({ message: 'Appointment not found' });
-    }
-    
-    const isPatient = appointment.patient && appointment.patient.toString() === userId;
-    const isDoctor = appointment.doctor && (appointment.doctor as any).user && (appointment.doctor as any).user.toString() === userId;
-    
-    if (!isPatient && !isDoctor) {
-      return res.status(403).json({ message: 'Access denied' });
-    }
-    
-    // Mark all messages from the other party as read
-    await Message.updateMany(
-      {
-        appointment: appointmentId,
-        sender: { $ne: userId },
-        read: false
-      },
-      { $set: { read: true } }
-    );
-    
-    res.json({ message: 'Messages marked as read' });
-  } catch (error) {
-    console.error('Error marking messages as read:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
+const unread = (req: Request) => ({ sender: { $ne: req.account!._id }, read: false });
 
-// Get unread message counts per appointment
-router.get('/unread-per-appointment', requireAuth, async (req, res) => {
-  try {
-    const userId = req.auth!.userId;
-    
-    // Get doctor document if user is a doctor
-    const doctorDoc = await Doctor.findOne({ user: userId });
-    
-    // Get all appointments for the user (as patient or doctor)
-    const query: any = {
-      $or: [
-        { patient: userId }
-      ]
-    };
-    
-    if (doctorDoc) {
-      query.$or.push({ doctor: doctorDoc._id });
-    }
-    
-    const appointments = await Appointment.find(query);
-    const appointmentIds = appointments.map((a: any) => a._id);
-    
-    // Count unread messages per appointment
-    const unreadCounts: { [key: string]: number } = {};
-    
-    for (const appointmentId of appointmentIds) {
-      const count = await Message.countDocuments({
-        appointment: appointmentId,
-        sender: { $ne: userId },
-        read: false
-      });
-      if (count > 0) {
-        unreadCounts[appointmentId.toString()] = count;
-      }
-    }
-    
-    res.json({ unreadCounts });
-  } catch (error) {
-    console.error('Error getting unread counts per appointment:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
+router.get('/appointment/:appointmentId', route(async (req, res) => {
+  const visit = await requireOwnVisit(req);
+  res.json({ messages: await Message.find({ appointment: visit._id }).populate('sender', 'name avatar').sort({ createdAt: 1 }) });
+}));
+
+router.post('/appointment/:appointmentId', route(async (req, res) => {
+  const content = cleanText(req.body.content, 2000);
+  if (!content) throw new HttpError(400, 'Message content is required');
+  const { _id: appointment, status } = await requireOwnVisit(req);
+  if (status !== 'confirmed') throw new HttpError(400, 'You can write messages while the visit is confirmed');
+  allowOnly(`message:${req.auth!.userId}`, 30, 1, 'That was fast. Please wait a minute before the next message.');
+  const message = await Message.create({ appointment, sender: req.account!._id, content, senderRole: req.auth!.role === 'doctor' ? 'doctor' : 'patient' });
+  res.status(201).json({ message: await message.populate('sender', 'name avatar') });
+}));
+
+router.put('/appointment/:appointmentId/read', route(async (req, res) => {
+  const visit = await requireOwnVisit(req);
+  await Message.updateMany({ appointment: visit._id, ...unread(req) }, { read: true });
+  res.json({ message: 'Messages marked as read' });
+}));
+
+/** How many unread messages each appointment has */
+router.get('/unread-per-appointment', route(async (req, res) => {
+  const visits = await Appointment.find(await ownVisits(req)).distinct('_id');
+  const counts = await Message.aggregate<{ _id: unknown; count: number }>([
+    { $match: { appointment: { $in: visits }, ...unread(req) } },
+    { $group: { _id: '$appointment', count: { $sum: 1 } } },
+  ]);
+  res.json({ unreadCounts: Object.fromEntries(counts.map(({ _id, count }) => [String(_id), count])) });
+}));
 
 export default router;
-
-

@@ -4,9 +4,13 @@ import { deleteAvatar, isCloudinaryUrl } from '../lib/cloudinary.js';
 export type UserRole = 'patient' | 'doctor' | 'admin';
 
 export interface IUser extends Document {
+  id: string;
   name: string;
   email: string;
+  /** false until the owner proves the address with a code or Google. Accounts from before this check have no value. */
+  emailVerified?: boolean;
   username?: string;
+  /** Never loaded unless a query asks for it with '+passwordHash' */
   passwordHash: string;
   /** Sessions started before this moment are no longer valid */
   passwordChangedAt?: Date;
@@ -32,9 +36,10 @@ export interface IUser extends Document {
 const UserSchema = new Schema<IUser>(
   {
     name: { type: String, required: true },
-  email: { type: String, required: true, unique: true, index: true },
-  username: { type: String, required: true, unique: true, index: true },
-  passwordHash: { type: String, required: true },
+    email: { type: String, required: true, unique: true, index: true },
+    emailVerified: Boolean,
+    username: { type: String, required: true, unique: true, index: true },
+    passwordHash: { type: String, required: true, select: false },
     passwordChangedAt: Date,
     role: { type: String, enum: ['patient', 'doctor', 'admin'], required: true },
     superAdmin: { type: Boolean, default: false },
@@ -64,8 +69,8 @@ UserSchema.post('findOneAndDelete', (doc: IUser | null) => {
 
 export const User = mongoose.model<IUser>('User', UserSchema);
 
-/** The account someone means when they type an email or a username */
+/** The account someone means when they type an email or a username, with its password hash */
 export async function findByLogin(login: unknown): Promise<IUser | null> {
   const text = typeof login === 'string' ? login.trim() : '';
-  return text ? User.findOne({ $or: [{ email: { $in: [text, text.toLowerCase()] } }, { username: text }] }) : null;
+  return text ? User.findOne({ $or: [{ email: { $in: [text, text.toLowerCase()] } }, { username: text }] }).select('+passwordHash') : null;
 }

@@ -86,7 +86,7 @@ const PatientCase: React.FC<PatientCaseProps> = ({ patient, booked, chats, onOpe
             <dl className="grid gap-px overflow-hidden rounded-panel border bg-border [@container(min-width:36rem)]:grid-cols-3">
               <Fact label="Allergies" values={record?.allergies} warn={record?.allergies.some((name) => !NOTHING.test(name))} />
               <Fact label="Conditions" values={record?.conditions} />
-              <Fact label="Medicines" values={record?.medicines} />
+              <Fact label="Latest medicines" values={record?.medicines} />
             </dl>
           )}
           {onAsk && <Chips items={['Sum up the case', 'What to ask the patient?', 'Medicines to avoid?', ...(record ? [record.documents.length ? 'What stands out in the reports?' : 'What could be the cause?'] : [])]} onPick={onAsk} />}
@@ -116,8 +116,8 @@ const PatientCase: React.FC<PatientCaseProps> = ({ patient, booked, chats, onOpe
 
 const Fact: React.FC<{ label: string; values?: string[]; warn?: boolean }> = ({ label, values, warn }) => (
   <div className={cn('flex items-baseline gap-3 px-4 py-2.5 [@container(min-width:36rem)]:block [@container(min-width:36rem)]:py-3', warn ? 'bg-ruby-100 text-ruby-700' : 'bg-card')}>
-    <dt className={cn('w-[4.75rem] shrink-0 text-sm', !warn && 'text-muted-foreground')}>{label}</dt>
-    <dd className="min-w-0 break-words font-semibold">{!values ? <span className="inline-block h-4 w-24 animate-pulse rounded bg-muted" /> : values.join(', ') || <span className="font-normal text-muted-foreground">Not on record</span>}</dd>
+    <dt className={cn('w-[4.75rem] shrink-0 text-sm [@container(min-width:36rem)]:w-auto', !warn && 'text-muted-foreground')}>{label}</dt>
+    <dd className="min-w-0 break-words font-semibold">{!values ? <span className="inline-block h-4 w-24 animate-pulse rounded bg-muted" /> : values.length ? values.map((value) => <span key={value} className="block">{value}</span>) : <span className="font-normal text-muted-foreground">Not on record</span>}</dd>
   </div>
 );
 

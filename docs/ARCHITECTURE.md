@@ -103,8 +103,8 @@ Python packages:
 • onnxruntime (skin model)
 • fastembed (text embeddings)
 • fastapi (with uvicorn)
-• pillow 11.0.0
-• numpy 2.2.0
+• pillow
+• numpy
 • groq (for Groq API integration)
 
 Node.js packages:
@@ -438,7 +438,7 @@ QUICK START:
 
 MANUAL START:
   • ML Service: cd careai_ml && fastapi dev main.py --port 5000
-  • Backend: cd backend && npm run dev
+  • Backend: cd careai_backend && npm run dev
   • Frontend: cd careai_frontend && npm run dev
 
 =================================================================
@@ -460,8 +460,10 @@ SECURITY FEATURES
   • HTTPS encryption for all data
   • Password hashing with bcrypt
   • JWT token authentication
-  • Images processed in memory only
-  • No permanent image storage
+  • Skin photos are processed in memory only and never stored
+  • Report files are kept in a private Backblaze B2 bucket, only for their owner
+  • Content Security Policy and security headers on website and API
+  • Limits on sign-in, codes, messages and uploads
   • Medical disclaimers on predictions
   • Role-based access control
 

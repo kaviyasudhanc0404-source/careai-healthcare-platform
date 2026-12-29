@@ -1,141 +1,66 @@
 import { Router } from 'express';
-import { PlatformReview } from '../models/PlatformReview.js';
+import { HttpError } from '../lib/httpError.js';
+import { cleanEmail, cleanText, pageOf, wholeNumber } from '../lib/input.js';
+import { allowOnly } from '../lib/rateLimit.js';
 import { requireAdmin } from '../middleware/auth.js';
+import { route } from '../middleware/errors.js';
+import { checkIds } from '../middleware/safeInput.js';
+import { PlatformReview } from '../models/PlatformReview.js';
 import { getSettings } from '../services/settingsService.js';
 
 const router = Router();
+checkIds(router, 'id');
 
-// Submit a platform review (public)
-router.post('/', async (req, res) => {
-  try {
-    if (!(await getSettings()).enablePlatformReviews) {
-      return res.status(403).json({ message: 'Reviews are currently turned off' });
-    }
-    const { name, email, role, rating, review } = req.body;
-    
-    if (!name || !rating || !review) {
-      return res.status(400).json({ message: 'Missing required fields' });
-    }
-    
-    if (rating < 1 || rating > 5) {
-      return res.status(400).json({ message: 'Rating must be between 1 and 5' });
-    }
-    
-    const newReview = new PlatformReview({
-      name,
-      email: email || undefined,
-      role: role || 'Visitor',
-      rating,
-      review
-    });
-    
-    await newReview.save();
-    
-    res.json({ 
-      message: 'Thank you for your review! It will be published after admin approval.',
-      review: newReview 
-    });
-  } catch (error: any) {
-    console.error('Error submitting platform review:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
+const ROLES = ['Patient', 'Doctor', 'Visitor'] as const;
 
-// Get published reviews (public)
-router.get('/published', async (req, res) => {
-  try {
-    const limit = parseInt(req.query.limit as string) || 10;
-    
-    const reviews = await PlatformReview.find({ isPublished: true })
-      .sort({ createdAt: -1 })
-      .limit(limit);
-    
-    const stats = await PlatformReview.aggregate([
-      { $match: { isPublished: true } },
-      { 
-        $group: { 
-          _id: null, 
-          avgRating: { $avg: '$rating' },
-          totalReviews: { $sum: 1 }
-        } 
-      }
-    ]);
-    
-    res.json({
-      reviews,
-      stats: stats[0] || { avgRating: 0, totalReviews: 0 }
-    });
-  } catch (error: any) {
-    console.error('Error fetching published reviews:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
+// Submit a platform review (public); an admin decides whether it is shown
+router.post('/', route(async (req, res) => {
+  if (!(await getSettings()).enablePlatformReviews) throw new HttpError(403, 'Reviews are currently turned off');
+  allowOnly(`review:${req.ip}`, 5, 60, 'Too many reviews. Please try again later.');
+  const name = cleanText(req.body.name, 80);
+  const review = cleanText(req.body.review, 1000);
+  if (!name || !review) throw new HttpError(400, 'Please write your name and your review');
+  const email = req.body.email ? cleanEmail(req.body.email) : undefined;
+  if (email === null) throw new HttpError(400, 'Please enter a valid email address');
+
+  await PlatformReview.create({
+    name, email, review,
+    role: ROLES.find((role) => role === req.body.role) ?? 'Visitor',
+    rating: wholeNumber(req.body.rating, 1, 5, 'Rating must be between 1 and 5'),
+  });
+  res.json({ message: 'Thank you for your review! It will be published after admin approval.' });
+}));
+
+// Get published reviews (public), without the writers' email addresses
+router.get('/published', route(async (req, res) => {
+  const published = { isPublished: true };
+  const [reviews, [stats]] = await Promise.all([
+    PlatformReview.find(published).select('name role rating review createdAt').sort({ createdAt: -1 }).limit(pageOf(req.query).limit),
+    PlatformReview.aggregate([{ $match: published }, { $group: { _id: null, avgRating: { $avg: '$rating' }, totalReviews: { $sum: 1 } } }]),
+  ]);
+  res.json({ reviews, stats: stats || { avgRating: 0, totalReviews: 0 } });
+}));
 
 // Get all platform reviews (admin only)
-router.get('/admin/all', requireAdmin, async (req, res) => {
-  try {
-    
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 20;
-    const skip = (page - 1) * limit;
-    
-    const reviews = await PlatformReview.find()
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit);
-    
-    const total = await PlatformReview.countDocuments();
-    
-    res.json({
-      reviews,
-      total,
-      page,
-      pages: Math.ceil(total / limit)
-    });
-  } catch (error: any) {
-    console.error('Error fetching all platform reviews:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
+router.get('/admin/all', requireAdmin, route(async (req, res) => {
+  const { page, limit, skip } = pageOf(req.query);
+  const [reviews, total] = await Promise.all([PlatformReview.find().sort({ createdAt: -1 }).skip(skip).limit(limit), PlatformReview.countDocuments()]);
+  res.json({ reviews, total, page, pages: Math.ceil(total / limit) });
+}));
 
 // Toggle publish status (admin only)
-router.put('/:id/publish', requireAdmin, async (req, res) => {
-  try {
-    
-    const review = await PlatformReview.findById(req.params.id);
-    if (!review) {
-      return res.status(404).json({ message: 'Review not found' });
-    }
-    
-    review.isPublished = !review.isPublished;
-    await review.save();
-    
-    res.json({ 
-      message: `Review ${review.isPublished ? 'published' : 'unpublished'} successfully`,
-      review 
-    });
-  } catch (error: any) {
-    console.error('Error toggling publish status:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
+router.put('/:id/publish', requireAdmin, route(async (req, res) => {
+  const review = await PlatformReview.findById(req.params.id);
+  if (!review) throw new HttpError(404, 'Review not found');
+  review.isPublished = !review.isPublished;
+  await review.save();
+  res.json({ message: `Review ${review.isPublished ? 'published' : 'unpublished'} successfully`, review });
+}));
 
 // Delete a platform review (admin only)
-router.delete('/:id', requireAdmin, async (req, res) => {
-  try {
-    
-    const review = await PlatformReview.findById(req.params.id);
-    if (!review) {
-      return res.status(404).json({ message: 'Review not found' });
-    }
-    
-    await review.deleteOne();
-    
-    res.json({ message: 'Review deleted successfully' });
-  } catch (error: any) {
-    console.error('Error deleting platform review:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
+router.delete('/:id', requireAdmin, route(async (req, res) => {
+  if (!(await PlatformReview.findByIdAndDelete(req.params.id))) throw new HttpError(404, 'Review not found');
+  res.json({ message: 'Review deleted successfully' });
+}));
 
 export default router;

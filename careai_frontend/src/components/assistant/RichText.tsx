@@ -18,7 +18,7 @@ const lineBreaks = () => (tree: MarkdownNode) => {
   visit(tree);
 };
 
-const Heading: React.FC<{ children?: React.ReactNode }> = ({ children }) => <h3 className="pt-2 text-lg font-semibold first:pt-0">{children}</h3>;
+const Heading: React.FC<{ children?: React.ReactNode }> = ({ children }) => <h3 className="pt-2 text-[1.125em] font-semibold first:pt-0">{children}</h3>;
 
 const PARTS: Components = {
   h1: Heading, h2: Heading, h3: Heading,
@@ -32,18 +32,18 @@ const PARTS: Components = {
   a: ({ children, href }) => <a href={href} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline underline-offset-4">{children}</a>,
   blockquote: ({ children }) => <blockquote className="rounded-tile bg-muted px-4 py-3">{children}</blockquote>,
   hr: () => <hr className="border-t" />,
-  pre: ({ children }) => <pre className="overflow-x-auto rounded-tile bg-muted p-4 text-sm [&>code]:p-0">{children}</pre>,
+  pre: ({ children }) => <pre className="overflow-x-auto rounded-tile bg-muted p-4 text-[0.875em] [&>code]:p-0">{children}</pre>,
   code: ({ children }) => <code className="rounded-md bg-muted px-1.5 py-0.5 text-[0.9em]">{children}</code>,
   // Pictures in an answer could only be made up, or load something from an unknown place
   img: ({ alt }) => <>{alt}</>,
   table: ({ children }) => (
     <div className="overflow-x-auto rounded-tile border bg-card" tabIndex={0} role="group" aria-label="Table">
-      <table className="w-full border-collapse text-left text-[15px] leading-snug">{children}</table>
+      <table className="w-full border-collapse text-left text-[0.94em] leading-snug">{children}</table>
     </div>
   ),
   thead: ({ children }) => <thead className="bg-muted">{children}</thead>,
   tr: ({ children }) => <tr className="border-t first:border-t-0 [thead_&]:border-0">{children}</tr>,
-  th: ({ children }) => <th scope="col" className="px-3 py-2.5 text-sm font-semibold sm:px-4 sm:py-3">{children}</th>,
+  th: ({ children }) => <th scope="col" className="px-3 py-2.5 text-[0.94em] font-semibold sm:px-4 sm:py-3">{children}</th>,
   td: ({ children }) => <td className="min-w-[5.5rem] px-3 py-2.5 align-top sm:min-w-[7rem] sm:px-4 sm:py-3 first:font-medium">{children}</td>,
 };
 

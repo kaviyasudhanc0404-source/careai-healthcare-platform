@@ -1,62 +1,59 @@
-import { Request, Response, NextFunction } from 'express';
+import type { RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
-import { User, IUser } from '../models/User.js';
-
-export interface AuthPayload {
-  userId: string;
-  role: 'patient' | 'doctor' | 'admin';
-}
+import { HttpError } from '../lib/httpError.js';
+import { Doctor } from '../models/Doctor.js';
+import { User, type IUser, type UserRole } from '../models/User.js';
 
 declare global {
   namespace Express {
     interface Request {
-      auth?: AuthPayload;
+      auth?: { userId: string; role: UserRole };
       /** The signed-in account, set by requireAuth */
       account?: IUser;
     }
   }
 }
 
-export const signToken = (user: IUser) => jwt.sign({ userId: user.id, role: user.role }, env.jwtSecret, { expiresIn: '7d' });
+const ALGORITHM = 'HS256';
+export const signToken = (user: IUser) => jwt.sign({ userId: user.id }, env.jwtSecret, { algorithm: ALGORITHM, expiresIn: '7d' });
+
+function readToken(header = ''): { userId: string; iat: number } {
+  try {
+    return jwt.verify(header.replace(/^Bearer /, ''), env.jwtSecret, { algorithms: [ALGORITHM] }) as { userId: string; iat: number };
+  } catch {
+    throw new HttpError(401, 'Please sign in');
+  }
+}
+
+/** Refuses an account that an admin has blocked, or whose doctor profile is blocked */
+export async function refuseBlocked(user: IUser, status: number) {
+  const blocked = user.isBlocked || (user.role === 'doctor' && (await Doctor.exists({ user: user._id, isBlocked: true })));
+  if (blocked) throw new HttpError(status, 'Your account has been blocked. Please contact administrator.');
+}
 
 /**
- * A valid token AND an account that still exists. Tokens from before the last password
- * change, or of a deleted account, stop working at once. Sets req.auth and req.account.
+ * A valid token AND an account that may still use it. Tokens from before the last password change, of a
+ * deleted account or of a blocked one stop working at once. The role is always the account's own.
  */
-export async function requireAuth(req: Request, res: Response, next: NextFunction) {
-  const header = req.headers.authorization;
-  const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
-  if (!token) return res.status(401).json({ message: 'Missing token' });
-
-  let payload: AuthPayload & { iat: number };
+export const requireAuth: RequestHandler = async (req, _res, next) => {
   try {
-    payload = jwt.verify(token, env.jwtSecret) as typeof payload;
-  } catch {
-    return res.status(401).json({ message: 'Invalid token' });
-  }
-
-  try {
-    const user = await User.findById(payload.userId).select('-passwordHash');
+    const { userId, iat } = readToken(req.headers.authorization);
+    const user = await User.findById(userId);
     // Tokens carry whole seconds, so compare whole seconds
     const changedAt = Math.floor((user?.passwordChangedAt?.getTime() ?? 0) / 1000);
-    if (!user || payload.iat < changedAt) {
-      return res.status(401).json({ message: 'Your session has ended. Please sign in again.' });
-    }
-    req.auth = payload;
+    if (!user || iat < changedAt) throw new HttpError(401, 'Your session has ended. Please sign in again.');
+    await refuseBlocked(user, 401);
+    req.auth = { userId: user.id, role: user.role };
     req.account = user;
-  } catch {
-    return res.status(500).json({ message: 'Server error' });
-  }
-  next();
-}
-
-/** Admin-only routes: a blocked or demoted admin loses access immediately */
-export function requireAdmin(req: Request, res: Response, next: NextFunction) {
-  return requireAuth(req, res, () => {
-    if (req.account!.role !== 'admin' || req.account!.isBlocked) {
-      return res.status(403).json({ message: 'Admin access required' });
-    }
     next();
-  });
-}
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** Goes after requireAuth */
+export const requireRole = (role: UserRole): RequestHandler => (req, _res, next) =>
+  next(req.auth!.role === role ? undefined : new HttpError(403, `Only for ${role} accounts`));
+
+export const requireAdmin = [requireAuth, requireRole('admin')];

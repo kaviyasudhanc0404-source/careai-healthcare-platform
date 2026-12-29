@@ -1,23 +1,13 @@
 import { Appointment, DOCTOR_WITH_USER, appointmentStart } from '../models/Appointment.js';
-import { VideoConsultation } from '../models/VideoConsultation.js';
-import {
-  generateJitsiRoomId,
-  generateJitsiRoomName,
-  VIDEO_CONSULTATION_DURATION,
-} from './jitsiService.js';
+import { VideoConsultation, type IVideoConsultation } from '../models/VideoConsultation.js';
+import { HttpError } from '../lib/httpError.js';
+import { newRoomName, VIDEO_CONSULTATION_DURATION } from './jitsiService.js';
 import { VisitEmail, withTitle } from './emails.js';
 
 /**
  * Shared helpers for video consultation sessions.
  * Every route uses these, so session creation and access checks live in ONE place.
  */
-
-/** An error that carries the HTTP status to send back */
-export class HttpError extends Error {
-  constructor(public status: number, message: string) {
-    super(message);
-  }
-}
 
 /** Doctor (with user) + patient, populated on an appointment */
 export const APPOINTMENT_PARTIES = [DOCTOR_WITH_USER, { path: 'patient', select: 'name email' }];
@@ -28,25 +18,24 @@ const getScheduledStart = (appointment: any): Date =>
   appointmentStart(appointment.preferredDate, appointment.preferredTime);
 
 /**
- * Create the video session for a confirmed video appointment.
+ * Create the video session for a confirmed video appointment, once: doctor and patient may open it at the same moment.
  * `appointment` must have doctor.user and patient populated (APPOINTMENT_PARTIES).
  */
 export async function createVideoSession(appointment: any) {
-  const { doctor, patient } = visitParties(appointment);
-
-  return VideoConsultation.create({
-    appointment: appointment._id,
+  const room = newRoomName();
+  const session = {
     doctor: appointment.doctor?._id ?? appointment.doctor,
     patient: appointment.patient?._id ?? appointment.patient,
-    jitsiRoomId: generateJitsiRoomId(appointment._id.toString()),
-    jitsiRoomName: generateJitsiRoomName(doctor.name, patient.name),
+    jitsiRoomId: room,
+    jitsiRoomName: room,
     scheduledStartTime: getScheduledStart(appointment),
     maxDuration: VIDEO_CONSULTATION_DURATION,
     status: 'scheduled',
     consultationType: 'video',
     chatMessages: [],
     remindersSent: { tenMinutes: false, fiveMinutes: false },
-  });
+  };
+  return VideoConsultation.findOneAndUpdate({ appointment: appointment._id }, { $setOnInsert: session }, { upsert: true, returnDocument: 'after' });
 }
 
 /** Appointment moved to a new date/time: move its video session and re-arm the reminders */
@@ -61,17 +50,21 @@ export async function rescheduleVideoSession(appointment: any) {
 }
 
 /** Session for an appointment, with doctor + patient populated (or null) */
-export function findVideoSession(appointmentId: string, extraFilter: Record<string, unknown> = {}) {
-  return VideoConsultation.findOne({ appointment: appointmentId, ...extraFilter }).populate(SESSION_POPULATE);
+export function findVideoSession(appointmentId: string) {
+  return VideoConsultation.findOne({ appointment: appointmentId }).populate(SESSION_POPULATE);
 }
 
-/** Existing session, or a new one for a confirmed video appointment */
-export async function getOrCreateVideoSession(appointmentId: string) {
+/** Existing session, or a new one for a confirmed video appointment. Only for the two people of the visit. */
+export async function getOrCreateVideoSession(appointmentId: string, userId: string) {
   const existing = await findVideoSession(appointmentId);
-  if (existing) return existing;
+  if (existing) {
+    getParticipant(existing, userId);
+    return existing;
+  }
 
   const appointment = await Appointment.findById(appointmentId).populate(APPOINTMENT_PARTIES);
   if (!appointment) throw new HttpError(404, 'Appointment not found');
+  getParticipant({ appointment }, userId);
   if (appointment.consultationType !== 'video') {
     throw new HttpError(400, 'This appointment is not a video consultation');
   }
@@ -84,11 +77,15 @@ export async function getOrCreateVideoSession(appointmentId: string) {
 }
 
 /** Session that must already exist */
-export async function requireVideoSession(appointmentId: string, extraFilter: Record<string, unknown> = {}) {
-  const session = await findVideoSession(appointmentId, extraFilter);
+export async function requireVideoSession(appointmentId: string) {
+  const session = await findVideoSession(appointmentId);
   if (!session) throw new HttpError(404, 'Video session not found');
   return session;
 }
+
+export const CLOSED: IVideoConsultation['status'][] = ['completed', 'cancelled', 'no-show'];
+/** Nobody enters a call that has ended, or whose visit is finished or cancelled. The visit must be populated. */
+export const isOver = ({ status, appointment }: Pick<IVideoConsultation, 'status'> & { appointment: any }) => CLOSED.includes(status) || appointment?.status !== 'confirmed';
 
 /** Who the logged-in user is in this session. Throws 403 for anyone else. */
 export function getParticipant(session: any, userId: string) {
@@ -117,15 +114,6 @@ export function getParticipant(session: any, userId: string) {
     };
   }
   throw new HttpError(403, 'You are not authorized to access this video consultation');
-}
-
-/** Send HttpErrors with their status; log anything else as a 500 */
-export function sendVideoError(res: any, error: unknown, fallbackMessage: string) {
-  if (error instanceof HttpError) {
-    return res.status(error.status).json({ message: error.message });
-  }
-  console.error(`${fallbackMessage}:`, error);
-  return res.status(500).json({ message: fallbackMessage });
 }
 
 /** Who takes part in a visit and what its emails show. The appointment must be loaded with APPOINTMENT_PARTIES. */

@@ -12,11 +12,25 @@ function parseOrigins(input: string | undefined): string[] {
     .filter(Boolean);
 }
 
+const nodeEnv = process.env.NODE_ENV || 'production'; // a server that forgets to say is treated as the real one
+const isDevelopment = nodeEnv === 'development';
+
+/** Stops the start when something that keeps people's data safe is missing */
+function checkSecrets() {
+  const missing = ['JWT_SECRET', 'MONGO_URI', ...(isDevelopment ? [] : ['CORS_ORIGIN', 'FRONTEND_URL', 'ML_SERVICE_API_KEY'])].filter((name) => !process.env[name]);
+  if (missing.length) throw new Error(`Set ${missing.join(', ')} in .env (see .env.example)`);
+  // Anyone who guesses this one can sign in as anybody
+  if (process.env.JWT_SECRET!.length < 32) throw new Error('JWT_SECRET must have at least 32 random characters');
+}
+checkSecrets();
+
 export const env = {
   port: process.env.PORT ? parseInt(process.env.PORT, 10) : 5086,
-  mongoUri: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/nalvia',
-  jwtSecret: process.env.JWT_SECRET || 'change_this_secret',
-  nodeEnv: process.env.NODE_ENV || 'development',
+  mongoUri: process.env.MONGO_URI!,
+  jwtSecret: process.env.JWT_SECRET!,
+  isDevelopment,
+  // Proxies in front of the server (Render has at least one). The visitor's address, which the request limits use, is read behind them.
+  proxyHops: Number(process.env.TRUST_PROXY_HOPS) || 1,
   corsOrigins: parseOrigins(process.env.CORS_ORIGIN),
   groqApiKey: process.env.GROQ_API_KEY || '',
   groqModel: process.env.GROQ_MODEL || 'openai/gpt-oss-20b',
@@ -59,11 +73,6 @@ export const env = {
     folder: process.env.CLOUDINARY_FOLDER || 'nalvia',
   },
 };
-
-// Never run a deployed server with the fallback JWT secret (anyone could forge logins)
-if (env.nodeEnv === 'production' && !process.env.JWT_SECRET) {
-  throw new Error('JWT_SECRET must be set in production');
-}
 
 /** Headers for every call to the ML service */
 export function mlServiceHeaders(): Record<string, string> {

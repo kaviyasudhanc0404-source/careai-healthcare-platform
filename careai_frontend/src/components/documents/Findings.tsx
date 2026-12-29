@@ -7,7 +7,7 @@ import { findingsOf } from './document';
 /** Diagnoses, medicines, results and allergies read from a document */
 const Findings: React.FC<{ data?: Partial<ExtractedMedicalData> }> = ({ data }) => {
   const groups = findingsOf(data);
-  if (!groups.length) return <p className="text-muted-foreground">No diagnoses, medicines, results or allergies could be read from this photo.</p>;
+  if (!groups.length) return <p className="text-muted-foreground">No diagnoses, medicines, results or allergies could be read from this document.</p>;
   return (
     <dl className="space-y-5">
       {groups.map(({ label, items, warn }) => (
