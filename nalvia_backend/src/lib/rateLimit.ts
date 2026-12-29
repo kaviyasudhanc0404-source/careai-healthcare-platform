@@ -1,4 +1,12 @@
+import type { Request } from 'express';
+import { env } from '../config/env.js';
 import { HttpError } from './httpError.js';
+
+/**
+ * The visitor's address, which the limits below count by. Render stands behind Cloudflare, which writes this header
+ * itself and refuses requests that bring their own. Behind a wrong number of proxies all visitors would share one limit.
+ */
+export const visitorIp = (req: Request) => (env.onRender && req.get('cf-connecting-ip')) || req.ip;
 
 const windows = new Map<string, { count: number; until: number }>();
 

@@ -1,7 +1,7 @@
 import { connectToDatabase } from '../lib/db.js';
 import { Doctor } from '../models/Doctor.js';
-import { SystemSettings } from '../models/SystemSettings.js';
 import { env } from '../config/env.js';
+import { INCOMPLETE, getDeadlines, hoursLeft } from '../jobs/autoDeleteIncompleteDoctors.js';
 
 /**
  * Test script to check incomplete doctor accounts and their status
@@ -17,28 +17,13 @@ async function main() {
     await connectToDatabase(env.mongoUri);
     console.log('✓ Connected to MongoDB\n');
     
-    // Get system settings
-    const settings = await SystemSettings.findOne();
-    const verificationDays = settings?.doctorVerificationDays || 7;
+    const { days: verificationDays, expired: deadlineDate, warn: warningDate } = await getDeadlines();
     
     console.log(`System Configuration:`);
-    console.log(`  Verification Deadline: ${verificationDays} days`);
-    console.log(`  Auto-deletion enabled: Yes\n`);
-    
-    const deadlineDate = new Date();
-    deadlineDate.setDate(deadlineDate.getDate() - verificationDays);
+    console.log(`  Verification Deadline: ${verificationDays} days\n`);
     
     // Find ALL incomplete doctors
-    const allIncompleteDoctors = await Doctor.find({
-      $or: [
-        { profileCompleted: false },
-        { profileCompleted: { $exists: false } },
-        { availability: { $size: 0 } },
-        { availability: null },
-        { availability: { $exists: false } }
-      ],
-      isApproved: false
-    }).populate('user', '_id email name createdAt').sort({ createdAt: 1 });
+    const allIncompleteDoctors = await Doctor.find(INCOMPLETE).populate('user', '_id email name createdAt').sort({ createdAt: 1 });
     
     // Find doctors that will be deleted
     const doctorsToDelete = allIncompleteDoctors.filter(doc => 
@@ -46,8 +31,6 @@ async function main() {
     );
     
     // Find doctors that will receive warnings (1 day before deadline)
-    const warningDate = new Date();
-    warningDate.setDate(warningDate.getDate() - (verificationDays - 1));
     const doctorsToWarn = allIncompleteDoctors.filter(doc => {
       const createdDate = new Date((doc as any).createdAt);
       return createdDate < warningDate && createdDate >= deadlineDate;
@@ -78,7 +61,7 @@ async function main() {
         console.log(`   Profile Completed: ${doc.profileCompleted || false}`);
         console.log(`   Availability Set: ${doc.availability?.length || 0} days`);
         console.log(`   Admin Approved: ${doc.isApproved}`);
-        console.log(`   Status: WILL BE DELETED ON NEXT RUN`);
+        console.log(`   Status: DELETED BY THE NEXT CLEANUP`);
       });
       console.log();
     }
@@ -90,10 +73,7 @@ async function main() {
       doctorsToWarn.forEach((doc, i) => {
         const user = doc.user as any;
         const ageInDays = Math.ceil((Date.now() - new Date((doc as any).createdAt).getTime()) / (1000 * 60 * 60 * 24));
-        const hoursRemaining = Math.ceil(
-          ((new Date((doc as any).createdAt).getTime() + (verificationDays * 24 * 60 * 60 * 1000)) - Date.now()) 
-          / (1000 * 60 * 60)
-        );
+        const hoursRemaining = hoursLeft(doc.createdAt, verificationDays);
         console.log(`\n${i + 1}. ${user?.name || 'Unknown'} (${user?.email || 'No email'})`);
         console.log(`   Account Age: ${ageInDays} days`);
         console.log(`   Time Remaining: ~${hoursRemaining} hours`);
@@ -135,7 +115,6 @@ async function main() {
     if (allIncompleteDoctors.length === 0) {
       console.log('• All doctor accounts are complete or approved! 🎉');
     }
-    console.log(`• The automated job runs daily at 2:00 AM`);
     console.log(`• Warning notifications sent daily at 9:00 AM\n`);
     
     process.exit(0);

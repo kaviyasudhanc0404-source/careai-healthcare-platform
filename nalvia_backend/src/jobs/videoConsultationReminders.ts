@@ -4,23 +4,24 @@ import { notifyUsers } from '../services/notificationService.js';
 import { APPOINTMENT_PARTIES, visitParties } from '../services/videoSessionService.js';
 import { env } from '../config/env.js';
 
-/** Reminders sent before a video consultation: minutes before -> flag on the session */
+/** Reminders sent before a video consultation: minutes before -> flag on the session. The latest one comes first. */
 const REMINDERS = [
-  { minutes: 10, flag: 'tenMinutes' },
   { minutes: 5, flag: 'fiveMinutes' },
+  { minutes: 10, flag: 'tenMinutes' },
 ] as const;
 
 /** Email + in-app reminder to the doctor and the patient of one session */
 async function sendReminder(session: any, minutesBefore: number) {
+  const wait = `${minutesBefore} ${minutesBefore === 1 ? 'minute' : 'minutes'}`;
   const appointment = session.appointment;
   const { doctor, patient, visit } = visitParties(appointment);
   const joinLink = `${env.frontendUrl}/video-consultation/${appointment._id}`;
 
   for (const [person, other] of [[doctor, patient], [patient, doctor]]) {
-    await sendVideoVisitReminder(person, visit, minutesBefore, joinLink);
+    await sendVideoVisitReminder(person, visit, wait, joinLink);
     await notifyUsers([person.id], {
-      title: `🎥 Video Consultation in ${minutesBefore} minutes`,
-      message: `Your video consultation with ${other.name} starts in ${minutesBefore} minutes. Please be ready to join.`,
+      title: `🎥 Video Consultation in ${wait}`,
+      message: `Your video consultation with ${other.name} starts in ${wait}. Please be ready to join.`,
       type: 'warning',
       metadata: { type: 'appointment', appointmentId: appointment._id.toString() },
     });
@@ -37,21 +38,19 @@ export async function checkVideoConsultationReminders() {
 
     const upcoming = await VideoConsultation.find({
       status: { $in: ['scheduled', 'waiting'] },
-      scheduledStartTime: { $gte: now },
+      scheduledStartTime: { $gte: now, $lte: new Date(now.getTime() + 11 * 60_000) },
     }).populate({ path: 'appointment', populate: APPOINTMENT_PARTIES });
 
     for (const session of upcoming) {
       if (!session.appointment) continue;
-      const minutesUntil = Math.floor((new Date(session.scheduledStartTime).getTime() - now.getTime()) / 60000);
+      const minutesUntil = Math.round((session.scheduledStartTime.getTime() - now.getTime()) / 60_000);
 
-      for (const { minutes, flag } of REMINDERS) {
-        // +/- 1 minute window, because the job runs once a minute
-        if (Math.abs(minutesUntil - minutes) <= 1 && !session.remindersSent[flag]) {
-          await sendReminder(session, minutes);
-          session.remindersSent[flag] = true;
-          await session.save();
-        }
-      }
+      // Only the latest one that is due: when the server slept through the first, people get one email with the right time
+      const due = REMINDERS.findIndex(({ minutes }) => minutesUntil <= minutes);
+      if (due < 0 || session.remindersSent[REMINDERS[due].flag]) continue;
+      for (const { flag } of REMINDERS.slice(due)) session.remindersSent[flag] = true;
+      await session.save(); // before sending, so that a failure never sends them every minute
+      await sendReminder(session, Math.max(1, minutesUntil));
     }
 
     // No-shows: 10 minutes past the start and nobody joined

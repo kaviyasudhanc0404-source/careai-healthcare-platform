@@ -50,9 +50,13 @@ function contentSecurityPolicy(ownServices: string[]): Plugin {
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, import.meta.dirname);
+  const services = { VITE_API_URL: 'http://localhost:5086', VITE_ML_API_URL: 'http://localhost:5000' };
+  // Without them the website on Vercel would look for the servers on the visitor's own computer
+  const missing = Object.keys(services).filter((name) => !env[name]?.startsWith('https://'));
+  if (process.env.VERCEL && missing.length) throw new Error(`Set ${missing.join(' and ')} to an https address in Vercel (Settings -> Environment Variables)`);
   return {
     server: { port: 8080 }, // reached from this computer only
-    plugins: [react(), contentSecurityPolicy([env.VITE_API_URL || 'http://localhost:5086', env.VITE_ML_API_URL || 'http://localhost:5000'])],
+    plugins: [react(), contentSecurityPolicy(Object.entries(services).map(([name, local]) => new URL(env[name] || local).origin))],
     resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
   };
 });

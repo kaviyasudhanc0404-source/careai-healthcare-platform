@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { ML_SERVICE_URL } from '@/lib/api';
+import { useWakeMlService } from '@/hooks/useWakeMlService';
+import { mlFetch } from '@/lib/api';
 
 export interface PredictionResult {
   condition: string;
@@ -28,6 +29,7 @@ export function useSkinPrediction() {
   /** Why the last analysis gave no result, e.g. the photo does not show skin */
   const [error, setError] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  useWakeMlService();
 
   /** Use this image for the next analysis; returns false if it was rejected */
   const selectImage = (file: File) => {
@@ -60,15 +62,10 @@ export function useSkinPrediction() {
     try {
       const formData = new FormData();
       formData.append('image', image);
-      const response = await fetch(`${ML_SERVICE_URL}/predict`, { method: 'POST', body: formData });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || 'Prediction failed');
-      if (!data.success || !data.prediction) throw new Error('Invalid response from server');
-
-      setResult(data.prediction);
+      setResult((await mlFetch<{ prediction: PredictionResult }>('/api/predict', { method: 'POST', body: formData })).prediction);
     } catch (error) {
       console.error('Prediction error:', error);
-      setError((error as Error).message || 'Failed to analyze image. Please try again later.');
+      setError((error as Error).message);
     } finally {
       setIsAnalyzing(false);
     }

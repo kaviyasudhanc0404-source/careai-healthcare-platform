@@ -5,13 +5,13 @@ import morgan from 'morgan';
 import { env } from './config/env.js';
 import { connectToDatabase } from './lib/db.js';
 import { HttpError } from './lib/httpError.js';
-import { tooMany } from './lib/rateLimit.js';
+import { tooMany, visitorIp } from './lib/rateLimit.js';
 import { notFound, onError } from './middleware/errors.js';
 import { safeInput } from './middleware/safeInput.js';
 import { checkB2Connection } from './lib/b2Storage.js';
 import { checkCloudinaryConnection } from './lib/cloudinary.js';
 import { isEmailConfigured } from './lib/brevoMail.js';
-import { isJaasConfigured } from './services/jitsiService.js';
+import { checkJaas } from './services/jitsiService.js';
 import { initializeScheduler } from './services/scheduler.js';
 import { purgeClearedNotifications } from './services/notificationService.js';
 import authRouter from './routes/auth.js';
@@ -32,9 +32,8 @@ import siteRouter from './routes/site.js';
 import profilePhotoRouter from './routes/profilePhoto.js';
 import { startVideoConsultationReminderJob } from './jobs/videoConsultationReminders.js';
 
-
 const app = express();
-app.set('trust proxy', env.proxyHops); // req.ip is then the visitor, which the request limits rely on
+app.set('trust proxy', env.proxyHops);
 
 app.use(helmet());
 app.use(cors({
@@ -44,15 +43,16 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization'],
   maxAge: 600,
 }));
-app.use(morgan('dev'));
 
+// Called all day by the host and by the monitor that keeps the server awake, so it stays out of the log
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
+app.use(morgan(env.isDevelopment ? 'dev' : 'tiny'));
 
 app.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'no-store'); // health data never stays in a browser or proxy
-  next(tooMany(`all:${req.ip}`, 1500, 5) ? new HttpError(429, 'Too many requests. Please wait a few minutes.') : undefined);
+  next(tooMany(`all:${visitorIp(req)}`, 1500, 5) ? new HttpError(429, 'Too many requests. Please wait a few minutes.') : undefined);
 });
 app.use(express.json({ limit: '1mb' })); // files come as multipart, see middleware/upload.ts
 app.use(safeInput);
@@ -77,60 +77,35 @@ app.use('/api/profile-photo', profilePhotoRouter);
 app.use(notFound);
 app.use(onError);
 
-const start = async () => {
-  // Use fixed port from env - no dynamic switching
-  const port = env.port;
-  
-  const server = app.listen(port, () => {
-    // eslint-disable-next-line no-console
-    console.log(`API listening on http://localhost:${port}`);
-  });
-  
+/** Longer than the proxy in front keeps a connection open; otherwise it now and then uses one we just closed, and answers 502 */
+const KEEP_ALIVE_MS = 120_000;
+
+/** Requests are taken only once the database answers. A start that fails ends the process, so the host reports it and tries again. */
+async function start() {
+  await connectToDatabase(env.mongoUri);
+  console.log('Connected to MongoDB');
+
+  const server = app.listen(env.port, () => console.log(`API listening on port ${env.port}`));
+  server.keepAliveTimeout = KEEP_ALIVE_MS;
+  server.headersTimeout = KEEP_ALIVE_MS + 1_000;
   server.on('error', (error: NodeJS.ErrnoException) => {
-    if (error.code === 'EADDRINUSE') {
-      // eslint-disable-next-line no-console
-      console.error(`❌ Port ${port} is already in use!`);
-      console.error(`💡 Run 'scripts\\stop-services.ps1' first, then restart.`);
-    } else {
-      // eslint-disable-next-line no-console
-      console.error('Server failed to start:', error);
-    }
+    console.error(error.code === 'EADDRINUSE' ? `❌ Port ${env.port} is already in use. Run scripts\\stop-services.ps1 first.` : error);
     process.exit(1);
   });
-  
-  try {
-    await connectToDatabase(env.mongoUri);
-    // eslint-disable-next-line no-console
-    console.log('Connected to MongoDB');
-    
-    // Initialize scheduled jobs after database connection
-    initializeScheduler();
+  // The host stops the old server after a deploy and before it sleeps: finish what is being answered first
+  process.once('SIGTERM', () => server.close(() => process.exit(0)));
 
-    // Notifications users cleared before deletes became permanent
-    purgeClearedNotifications();
-    
-    // Start video consultation reminder job
-    startVideoConsultationReminderJob();
+  initializeScheduler();
+  startVideoConsultationReminderJob();
+  purgeClearedNotifications(); // cleared before deletes became permanent
 
-    // Check Backblaze B2 (medical report file storage)
-    checkB2Connection();
+  checkB2Connection();
+  checkCloudinaryConnection();
+  checkJaas();
+  console.log(isEmailConfigured() ? '✅ Brevo email configured' : '⚠️ Brevo not configured - set BREVO_API_KEY and BREVO_SENDER_EMAIL to send emails');
+}
 
-    // Check Cloudinary (profile photos)
-    checkCloudinaryConnection();
-
-    // Check JaaS (video consultations)
-    console.log(isJaasConfigured()
-      ? '✅ JaaS video consultations configured'
-      : '⚠️ JaaS not configured - set JAAS_* values in .env to enable video consultations');
-
-    // Check Brevo (all outgoing emails)
-    console.log(isEmailConfigured()
-      ? '✅ Brevo email configured'
-      : '⚠️ Brevo not configured - set BREVO_API_KEY and BREVO_SENDER_EMAIL in .env to send emails');
-  } catch (err) {
-    // eslint-disable-next-line no-console
-    console.error('MongoDB connection failed:', (err as Error).message);
-  }
-};
-
-start();
+start().catch((error) => {
+  console.error('❌ The server could not start:', error.message);
+  process.exit(1);
+});

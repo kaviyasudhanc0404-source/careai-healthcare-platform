@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { format, isToday, isYesterday } from 'date-fns';
 import { toast } from 'sonner';
 import { useLoad } from '@/hooks/useLoad';
+import { useWakeMlService } from '@/hooks/useWakeMlService';
 import { ApiError, apiFetch } from '@/lib/api';
 
 export interface ChatSession {
@@ -70,6 +71,7 @@ export function useAssistant<Extras>(config: AssistantConfig<Extras>) {
   const configRef = useRef(config);
   configRef.current = config;
   const { api, storage, storageKey } = config;
+  useWakeMlService();
 
   const { data: history, setData: setHistory, failed: historyFailed, reload: refreshSessions } = useLoad<{ sessions: ChatSession[] }>(`${api}/sessions`);
   /** The conversation on the screen; null until its first answer is saved */
@@ -170,8 +172,7 @@ export function useAssistant<Extras>(config: AssistantConfig<Extras>) {
     } catch (error) {
       if (!here()) return;
       console.error('Assistant request failed:', error);
-      const problem = controller.signal.aborted ? 'You stopped this question.'
-        : error instanceof ApiError ? error.message : 'No connection. Check your internet and try again.';
+      const problem = controller.signal.aborted ? 'You stopped this question.' : (error as Error).message;
       // Deleted on another device: asking again starts a new conversation
       if (error instanceof ApiError && error.status === 404) remember(null);
       update(() => ({ problem }));

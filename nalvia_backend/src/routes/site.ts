@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { env } from '../config/env.js';
 import { HttpError } from '../lib/httpError.js';
 import { cleanEmail, cleanText } from '../lib/input.js';
-import { allowOnly } from '../lib/rateLimit.js';
+import { allowOnly, visitorIp } from '../lib/rateLimit.js';
 import { route } from '../middleware/errors.js';
 import { sendContactMessage } from '../services/emails.js';
 import { getPublicSettings, getSettings } from '../services/settingsService.js';
@@ -21,7 +21,7 @@ router.post('/contact', route(async (req, res) => {
   if (!name || !subject || !message) throw new HttpError(400, 'Please fill in all fields');
   const email = cleanEmail(req.body.email);
   if (!email) throw new HttpError(400, 'Please enter a valid email address');
-  allowOnly(`contact:${req.ip}`, 5, 60, 'Too many messages. Please try again later.');
+  allowOnly(`contact:${visitorIp(req)}`, 5, 60, 'Too many messages. Please try again later.');
 
   const supportEmail = (await getSettings()).supportEmail || env.brevo.senderEmail;
   const { sent } = await sendContactMessage(supportEmail, { name, email }, subject, message);

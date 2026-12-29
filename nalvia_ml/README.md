@@ -31,12 +31,7 @@ Without the model files `/api/predict` returns 503; without `MONGODB_VECTOR_URI`
 
 ## Deploy (FastAPI Cloud)
 
-```bash
-fastapi login
-fastapi deploy
-```
-
-Set the variables from `.env.example` in the FastAPI Cloud dashboard (mark keys and passwords as **Secret**). Set `CORS_ORIGINS` to your Vercel URL. `.fastapicloudignore` keeps `venv/`, `.env`, `scripts/` and `training/` out of the upload and makes sure the `.onnx` model files are included (the root `.gitignore` excludes them).
+Steps and variables: [docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md). `.fastapicloudignore` keeps `venv/`, `.env`, `scripts/` and `training/` out of the upload and makes sure the `.onnx` model files are included (the root `.gitignore` excludes them).
 
 ## Skin model
 

@@ -1,0 +1,58 @@
+# Render Blueprint of the backend: Render dashboard -> New -> Blueprint. Steps: docs/DEPLOYMENT.md
+services:
+  - type: web
+    name: nalvia-backend
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: nalvia_backend
+    # TypeScript is a dev dependency: it is needed for the build and removed after it
+    buildCommand: npm ci --include=dev && npm run build && npm prune --omit=dev
+    startCommand: node dist/index.js
+    healthCheckPath: /api/health
+    envVars:
+      # Render asks for every value marked "sync: false" when the service is created.
+      # NODE_ENV and PORT are set by Render; everything not listed here has a default in src/config/env.ts.
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGIN # https address of the website on Vercel
+        sync: false
+      - key: FRONTEND_URL # the same address, for links in emails
+        sync: false
+      - key: MONGO_URI
+        sync: false
+      - key: ML_SERVICE_URL # https address of the app on FastAPI Cloud
+        sync: false
+      - key: ML_SERVICE_API_KEY # the same value as on FastAPI Cloud
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: B2_KEY_ID
+        sync: false
+      - key: B2_APPLICATION_KEY
+        sync: false
+      - key: B2_BUCKET_NAME
+        sync: false
+      - key: B2_ENDPOINT
+        sync: false
+      - key: B2_REGION
+        sync: false
+      - key: JAAS_APP_ID
+        sync: false
+      - key: JAAS_API_KEY_ID
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      # Secret Files, added under Environment after the service is created
+      - key: FIREBASE_SERVICE_ACCOUNT_PATH
+        value: /etc/secrets/firebase-service-account.json
+      - key: JAAS_PRIVATE_KEY_PATH
+        value: /etc/secrets/jaas-private-key.pk

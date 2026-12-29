@@ -14,6 +14,8 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
+from skin_model import MAX_PIXELS
+
 VISION_MODEL = os.getenv('GROQ_VISION_MODEL', 'qwen/qwen3.8-27b')
 MAX_CHARS = 12_000
 MAX_PDF_PAGES = 30
@@ -126,6 +128,8 @@ def _shrink(data: bytes) -> bytes:
     try:
         with Image.open(io.BytesIO(data)) as image:
             image.draft('RGB', (MAX_IMAGE_SIDE, MAX_IMAGE_SIDE))  # decodes big JPEGs at a lower size, which saves memory
+            if image.width * image.height > MAX_PIXELS:
+                raise UnreadableFile('This picture is too large. Send a smaller one')
             image = ImageOps.exif_transpose(image)
             image.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE))
             if image.mode != 'RGB':
@@ -136,6 +140,8 @@ def _shrink(data: bytes) -> bytes:
             out = io.BytesIO()
             image.save(out, 'JPEG', quality=85)
             return out.getvalue()
+    except UnreadableFile:
+        raise
     except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError):
         raise UnreadableFile('This picture is damaged and could not be opened')
 

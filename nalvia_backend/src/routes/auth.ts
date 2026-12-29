@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { googleAuth } from '../lib/firebaseAdmin.js';
 import { HttpError } from '../lib/httpError.js';
 import { birthDate, cleanEmail, cleanText, onlySent, optionalText, wholeNumber } from '../lib/input.js';
-import { allowOnly, uncount } from '../lib/rateLimit.js';
+import { allowOnly, uncount, visitorIp } from '../lib/rateLimit.js';
 import { refuseBlocked, requireAuth, signToken } from '../middleware/auth.js';
 import { route } from '../middleware/errors.js';
 import { Doctor } from '../models/Doctor.js';
@@ -68,7 +68,7 @@ async function createAccount(account: NewAccount, { specialization = 'General Me
 }
 
 router.post('/signup', route(async (req, res) => {
-  allowOnly(`signup:${req.ip}`, 30, 60);
+  allowOnly(`signup:${visitorIp(req)}`, 30, 60);
   const { role } = req.body;
   if (role !== 'patient' && role !== 'doctor') throw new HttpError(400, 'You can sign up as a patient or a doctor');
   await requireOpenSignup(role);
@@ -101,7 +101,7 @@ router.post('/login', route(async (req, res) => {
   const { email: login, password, role } = req.body;
   // Only wrong tries count: for this account from here, for this account from anywhere, and for everything from here
   const name = cleanText(login, 255).toLowerCase();
-  const tries: [string, number][] = [[`login:${req.ip}:${name}`, 10], [`login:${name}`, 50], [`login:${req.ip}`, 100]];
+  const tries: [string, number][] = [[`login:${visitorIp(req)}:${name}`, 10], [`login:${name}`, 50], [`login:${visitorIp(req)}`, 100]];
   for (const [key, limit] of tries) allowOnly(key, limit, 15);
 
   const user = await findByLogin(login); // email or username
@@ -129,7 +129,7 @@ async function readGoogleToken(header = '') {
 
 // Google Sign-in / Sign-up using Firebase ID token
 router.post('/google', route(async (req, res) => {
-  allowOnly(`google:${req.ip}`, 60, 15);
+  allowOnly(`google:${visitorIp(req)}`, 60, 15);
   const google = await readGoogleToken(req.headers.authorization);
 
   let user = await User.findOne({ email: google.email });

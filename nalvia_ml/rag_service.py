@@ -8,6 +8,7 @@ Two collections live in the vector cluster:
 """
 
 import os
+import threading
 import time
 from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
@@ -38,6 +39,9 @@ TOP_K_USER_RESULTS = 4
 # Minimum cosine similarity to use a chunk as context
 KNOWLEDGE_MIN_SIMILARITY = 0.3
 USER_DOC_MIN_SIMILARITY = 0.15  # the patient's own reports are always worth showing when loosely related
+
+# After a failed start the database is tried again, at most this often
+RETRY_SECONDS = 30
 
 MONGODB_VECTOR_URI = os.getenv('MONGODB_VECTOR_URI', '')
 MONGODB_VECTOR_DB = os.getenv('MONGODB_VECTOR_DB', 'careai_rag')
@@ -70,6 +74,8 @@ class RAGService:
         self.knowledge_col = None
         self.user_docs_col = None
         self.is_initialized = False
+        self._starting = threading.Lock()
+        self._next_try = 0.0
         self.splitter = RecursiveCharacterTextSplitter(
             chunk_size=CHUNK_SIZE,
             chunk_overlap=CHUNK_OVERLAP,
@@ -77,18 +83,34 @@ class RAGService:
             separators=["\n\n", "\n", " ", ""]
         )
 
+    def ensure_ready(self) -> bool:
+        """Starts the service when it is not running yet, so one failed connection does not switch it off for good"""
+        if self.is_initialized:
+            return True
+        # While one request is trying, the others are answered at once
+        if not self._starting.acquire(blocking=False):
+            return False
+        try:
+            if not self.is_initialized and time.monotonic() >= self._next_try:
+                self.initialize()
+        except Exception:
+            self._next_try = time.monotonic() + RETRY_SECONDS  # initialize() has printed the reason
+        finally:
+            self._starting.release()
+        return self.is_initialized
+
     def initialize(self, auto_index_knowledge: bool = True):
         """Initialize the RAG service with embeddings and the MongoDB vector store"""
         try:
             print("🔄 Initializing RAG Service...")
 
             print(f"🔄 Loading embedding model: {EMBEDDING_MODEL}")
-            self.embeddings = Embeddings(model_name=EMBEDDING_MODEL)
+            self.embeddings = self.embeddings or Embeddings(model_name=EMBEDDING_MODEL)
             print("✅ Embeddings model loaded")
 
             # Connect to MongoDB Atlas (vector cluster)
             if not MONGODB_VECTOR_URI:
-                raise Exception("MONGODB_VECTOR_URI is not set in nalvia_ml/.env")
+                raise Exception("MONGODB_VECTOR_URI is not set")
             print("🔄 Connecting to MongoDB Atlas vector cluster...")
             self.mongo_client = MongoClient(MONGODB_VECTOR_URI, serverSelectionTimeoutMS=20000)
             self.mongo_client.admin.command('ping')

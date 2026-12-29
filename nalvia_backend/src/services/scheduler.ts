@@ -11,7 +11,6 @@ export function initializeScheduler() {
   
   // Run profile completion reminder notification job daily at 9 AM
   cron.schedule('0 9 * * *', async () => {
-    console.log('[Scheduler] Running profile completion reminder job at', new Date().toISOString());
     try {
       await sendDeletionWarnings();
       console.log('[Scheduler] Profile reminder job completed');

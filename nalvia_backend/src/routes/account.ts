@@ -2,7 +2,7 @@ import { Router, type Request } from 'express';
 import bcrypt from 'bcryptjs';
 import { HttpError } from '../lib/httpError.js';
 import { cleanEmail } from '../lib/input.js';
-import { allowOnly } from '../lib/rateLimit.js';
+import { allowOnly, visitorIp } from '../lib/rateLimit.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
 import { route } from '../middleware/errors.js';
 import { findByLogin, User, type IUser } from '../models/User.js';
@@ -26,7 +26,7 @@ import { newPasswordFrom } from '../services/settingsService.js';
 const router = Router();
 
 router.post('/password/forgot', route(async (req, res) => {
-  allowOnly(`forgot:${req.ip}`, 10, 60);
+  allowOnly(`forgot:${visitorIp(req)}`, 10, 60);
   const user = await findByLogin(req.body.login);
   if (!user) throw new HttpError(404, 'This account is not registered. Check the spelling, or create an account.');
   res.json({ email: await emailCode(user, 'password') });
@@ -34,7 +34,7 @@ router.post('/password/forgot', route(async (req, res) => {
 
 /** The account whose emailed password code this is */
 async function byPasswordCode(req: Request): Promise<IUser> {
-  allowOnly(`code:${req.ip}`, 30, 15);
+  allowOnly(`code:${visitorIp(req)}`, 30, 15);
   const user = await findByLogin(req.body.login);
   await requireCode(user, 'password', req.body.code);
   return user!;

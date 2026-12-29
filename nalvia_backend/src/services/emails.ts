@@ -46,9 +46,9 @@ export const sendVideoVisitBooked = (to: Person, visit: VisitEmail) =>
     note: 'You join from your browser, with nothing to install. A quiet room and a steady connection help.',
   });
 
-export const sendVideoVisitReminder = (to: Person, visit: VisitEmail, minutes: number, joinLink: string) =>
-  deliver(to, `Your video visit starts in ${minutes} minutes`, {
-    label: 'Starting soon', tone: 'warning', title: `Your video visit starts in ${minutes} minutes`,
+export const sendVideoVisitReminder = (to: Person, visit: VisitEmail, wait: string, joinLink: string) =>
+  deliver(to, `Your video visit starts in ${wait}`, {
+    label: 'Starting soon', tone: 'warning', title: `Your video visit starts in ${wait}`,
     text: ['Open the call now, so you can check your camera and microphone first.'],
     details: visitDetails(visit),
     button: { label: 'Join the call', href: joinLink },

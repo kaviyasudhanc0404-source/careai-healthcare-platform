@@ -1,15 +1,17 @@
+# Exact versions, so that a new deploy installs what was tested
 # Web API
-fastapi[standard]>=0.115
-python-dotenv>=1.0.0
+fastapi[standard]==0.168.4
+python-dotenv==1.2.4
 
 # Skin-condition model (ONNX) and image decoding
-onnxruntime>=1.20
-pillow>=11.0
-numpy>=2.0
+onnxruntime==1.32.0
+pillow==13.0.0
+numpy==2.4.6
 
-# RAG: embeddings, MongoDB Atlas Vector Search, Groq LLM, text splitting, PDF reading
-fastembed>=0.7
-pymongo>=4.10
-groq>=0.4.0
-langchain-text-splitters>=0.3
-pypdf>=5.0
+# RAG: embeddings, MongoDB Atlas Vector Search, text splitting, PDF reading; Groq reads pictures
+fastembed==0.10.0
+pymongo==4.20.3
+groq==1.7.0
+langchain-core==1.9.6
+langchain-text-splitters==1.2.0
+pypdf==7.4.2

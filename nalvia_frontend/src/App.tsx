@@ -11,6 +11,7 @@ import AdminNotificationBell from "@/components/admin/AdminNotificationBell";
 import PortalShell from "@/components/shell/PortalShell";
 import { useAdminNav, useDoctorNav, usePatientNav } from "@/components/shell/navigation";
 import PublicLayout from "@/components/site/PublicLayout";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import RequireRole from "@/components/RequireRole";
 import Landing from "@/pages/Landing";
 
@@ -63,71 +64,73 @@ const App = () => (
         <Sonner />
         <ConfirmHost />
         <BrowserRouter>
-          <Suspense fallback={<BrandLoader full />}>
-            <Routes>
-              <Route element={<PublicLayout />}>
-                <Route index element={<Landing />} />
-                <Route path="about" element={<About />} />
-                <Route path="features" element={<Features />} />
-                <Route path="doctors" element={<Doctors />} />
-                <Route path="contact" element={<Contact />} />
-                <Route path="*" element={<NotFound />} />
-              </Route>
-              <Route path="login" element={<Login />} />
-              <Route path="signup" element={<Signup />} />
-              <Route path="forgot-password" element={<ForgotPassword />} />
-
-              <Route element={<RequireRole roles={['patient']} />}>
-                <Route path="patient" element={<PortalShell useNav={usePatientNav} bell={<NotificationDropdown />} />}>
-                  <Route index element={<Navigate to="dashboard" replace />} />
-                  <Route path="dashboard" element={<PatientDashboard />} />
-                  <Route path="symptom-checker" element={<SymptomChecker />} />
-                  <Route path="doctors" element={<PatientDoctors />} />
-                  <Route path="doctor-profile/:id" element={<DoctorProfilePublic />} />
-                  <Route path="skin-prediction" element={<SkinPrediction />} />
-                  <Route path="appointments" element={<PatientAppointments />} />
-                  <Route path="health-log" element={<HealthLog />} />
-                  <Route path="medical-documents" element={<MedicalDocuments />} />
-                  <Route path="profile" element={<PatientProfile />} />
+          <ErrorBoundary>
+            <Suspense fallback={<BrandLoader full />}>
+              <Routes>
+                <Route element={<PublicLayout />}>
+                  <Route index element={<Landing />} />
+                  <Route path="about" element={<About />} />
+                  <Route path="features" element={<Features />} />
+                  <Route path="doctors" element={<Doctors />} />
+                  <Route path="contact" element={<Contact />} />
+                  <Route path="*" element={<NotFound />} />
                 </Route>
-              </Route>
+                <Route path="login" element={<Login />} />
+                <Route path="signup" element={<Signup />} />
+                <Route path="forgot-password" element={<ForgotPassword />} />
 
-              <Route element={<RequireRole roles={['doctor']} />}>
-                <Route path="doctor" element={<PortalShell useNav={useDoctorNav} bell={<NotificationDropdown />} />}>
-                  <Route index element={<Navigate to="dashboard" replace />} />
-                  <Route path="dashboard" element={<DoctorDashboard />} />
-                  <Route path="profile" element={<DoctorProfile />} />
-                  <Route path="availability" element={<DoctorAvailability />} />
-                  <Route path="patients" element={<PatientRequests />} />
-                  <Route path="appointments" element={<DoctorAppointments />} />
-                  <Route path="consultation-logs" element={<ConsultationLogs />} />
-                  <Route path="symptom-checker" element={<DoctorRAGClinicalAssistant />} />
+                <Route element={<RequireRole roles={['patient']} />}>
+                  <Route path="patient" element={<PortalShell useNav={usePatientNav} bell={<NotificationDropdown />} />}>
+                    <Route index element={<Navigate to="dashboard" replace />} />
+                    <Route path="dashboard" element={<PatientDashboard />} />
+                    <Route path="symptom-checker" element={<SymptomChecker />} />
+                    <Route path="doctors" element={<PatientDoctors />} />
+                    <Route path="doctor-profile/:id" element={<DoctorProfilePublic />} />
+                    <Route path="skin-prediction" element={<SkinPrediction />} />
+                    <Route path="appointments" element={<PatientAppointments />} />
+                    <Route path="health-log" element={<HealthLog />} />
+                    <Route path="medical-documents" element={<MedicalDocuments />} />
+                    <Route path="profile" element={<PatientProfile />} />
+                  </Route>
                 </Route>
-              </Route>
 
-              {/* Video consultation (patient or doctor of the appointment), full screen */}
-              <Route element={<RequireRole roles={['patient', 'doctor']} />}>
-                <Route path="video-consultation/:appointmentId" element={<VideoConsultationRoom />} />
-                <Route path="video-consultation/summary/:appointmentId" element={<VideoConsultationSummary />} />
-              </Route>
-
-              <Route element={<RequireRole roles={['admin']} />}>
-                <Route path="admin" element={<PortalShell useNav={useAdminNav} bell={<AdminNotificationBell />} />}>
-                  <Route index element={<Navigate to="dashboard" replace />} />
-                  <Route path="dashboard" element={<AdminDashboard />} />
-                  <Route path="doctors" element={<DoctorManagement />} />
-                  <Route path="patients" element={<PatientManagement />} />
-                  <Route path="appointments" element={<AppointmentManagement />} />
-                  <Route path="ratings" element={<AdminRatings />} />
-                  <Route path="notifications" element={<NotificationCenter />} />
-                  <Route path="reports" element={<ReportsAnalytics />} />
-                  <Route path="profile" element={<AdminProfile />} />
-                  <Route path="settings" element={<AdminSettings />} />
-                  <Route path="create-admin" element={<AdminCreation />} />
+                <Route element={<RequireRole roles={['doctor']} />}>
+                  <Route path="doctor" element={<PortalShell useNav={useDoctorNav} bell={<NotificationDropdown />} />}>
+                    <Route index element={<Navigate to="dashboard" replace />} />
+                    <Route path="dashboard" element={<DoctorDashboard />} />
+                    <Route path="profile" element={<DoctorProfile />} />
+                    <Route path="availability" element={<DoctorAvailability />} />
+                    <Route path="patients" element={<PatientRequests />} />
+                    <Route path="appointments" element={<DoctorAppointments />} />
+                    <Route path="consultation-logs" element={<ConsultationLogs />} />
+                    <Route path="symptom-checker" element={<DoctorRAGClinicalAssistant />} />
+                  </Route>
                 </Route>
-              </Route>
-            </Routes>
-          </Suspense>
+
+                {/* Video consultation (patient or doctor of the appointment), full screen */}
+                <Route element={<RequireRole roles={['patient', 'doctor']} />}>
+                  <Route path="video-consultation/:appointmentId" element={<VideoConsultationRoom />} />
+                  <Route path="video-consultation/summary/:appointmentId" element={<VideoConsultationSummary />} />
+                </Route>
+
+                <Route element={<RequireRole roles={['admin']} />}>
+                  <Route path="admin" element={<PortalShell useNav={useAdminNav} bell={<AdminNotificationBell />} />}>
+                    <Route index element={<Navigate to="dashboard" replace />} />
+                    <Route path="dashboard" element={<AdminDashboard />} />
+                    <Route path="doctors" element={<DoctorManagement />} />
+                    <Route path="patients" element={<PatientManagement />} />
+                    <Route path="appointments" element={<AppointmentManagement />} />
+                    <Route path="ratings" element={<AdminRatings />} />
+                    <Route path="notifications" element={<NotificationCenter />} />
+                    <Route path="reports" element={<ReportsAnalytics />} />
+                    <Route path="profile" element={<AdminProfile />} />
+                    <Route path="settings" element={<AdminSettings />} />
+                    <Route path="create-admin" element={<AdminCreation />} />
+                  </Route>
+                </Route>
+              </Routes>
+            </Suspense>
+          </ErrorBoundary>
         </BrowserRouter>
       </TooltipProvider>
     </AuthProvider>

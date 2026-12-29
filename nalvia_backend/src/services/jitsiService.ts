@@ -105,6 +105,17 @@ function getJaasPrivateKey(): string {
   return cachedPrivateKey;
 }
 
+/** Used at startup: a key that is missing or damaged is found now, not when a patient opens the call */
+export function checkJaas(): void {
+  if (!isJaasConfigured()) return console.warn('⚠️ JaaS not configured - set the JAAS_* values to enable video consultations');
+  try {
+    crypto.createPrivateKey(getJaasPrivateKey());
+    console.log('✅ JaaS video consultations configured');
+  } catch (error) {
+    console.error('❌ The JaaS private key cannot be used, so video visits will not open:', (error as Error).message);
+  }
+}
+
 /** JaaS rooms live under the app: "<AppID>/<room>" (lower-case so the token always matches) */
 function toJaasRoom(roomName: string): string {
   return roomName.toLowerCase();

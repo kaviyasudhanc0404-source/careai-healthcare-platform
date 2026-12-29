@@ -5,14 +5,15 @@ A healthcare platform for patients, doctors and admins with AI-assisted skin-dis
 ## Project structure
 
 ```
-MINI_FULL/
+MINI_PROJECT/
 ├── nalvia_frontend/    React + TypeScript frontend (Vite, Tailwind, shadcn/ui)   :8080
 ├── nalvia_backend/     Node.js + Express + MongoDB API                           :5086
 │   └── scripts/        Start and stop all three services (Windows)
 ├── nalvia_ml/          Python FastAPI service: skin-disease model + RAG          :5000
 │   ├── models/         Trained model files (not in git)
 │   └── knowledge_base/ Medical documents indexed for RAG
-└── docs/               Feature documentation
+├── docs/               Deployment and feature documentation
+└── render.yaml         Settings of the backend on Render
 ```
 
 ## Features
@@ -82,7 +83,7 @@ cd nalvia_frontend && npm run dev                    # http://localhost:8080
 | `npm run test:email` | Send a test email through Brevo |
 | `npm run check:incomplete` | List doctors with incomplete profiles |
 | `npm run cleanup:doctors` | Delete incomplete doctor accounts past the deadline |
-| `npm run cleanup:warnings` | Only send deadline warning emails |
+| `npm run cleanup:warnings` | Only send the deadline warnings in the app |
 
 ## Accounts
 
@@ -107,15 +108,14 @@ FastAPI app in `nalvia_ml/main.py`. Routes marked *backend* need the `X-Internal
 | `POST /read-file` | backend | Text of a photo, PDF, Word or text file a patient sent |
 | `POST /store-document`, `/delete-document` | backend | Add or remove a patient's report in the vector database |
 
-Deploy to FastAPI Cloud from `nalvia_ml/` with `fastapi deploy` (files listed in `.fastapicloudignore` are not uploaded).
-
 ## Documentation
 
+- [Deployment](docs/DEPLOYMENT.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [RAG assistant](docs/RAG.md)
 - [Video consultations](docs/VIDEO_CONSULTATION.md)
 - [Doctor profile review and approval](docs/DOCTOR_APPROVAL.md)
-- [Doctor auto-deletion](docs/DOCTOR_AUTO_DELETION.md)
+- [Incomplete doctor accounts](docs/DOCTOR_AUTO_DELETION.md)
 - [Medical documents OCR](docs/MEDICAL_DOCUMENTS_OCR.md)
 - [Email setup](docs/EMAIL_SETUP.md)
 
@@ -131,14 +131,9 @@ Deploy to FastAPI Cloud from `nalvia_ml/` with `fastapi deploy` (files listed in
 | Browser | `vite.config.ts` writes a Content Security Policy into the build, `vercel.json` adds the other headers. |
 | Limits | `lib/rateLimit.ts` counts in memory, so run one backend instance. More instances need a shared store such as Redis. |
 
-### Before going live
+### Going live
 
-1. Backend: `NODE_ENV=production`, `CORS_ORIGIN` and `FRONTEND_URL` with the address of the website, a new `JWT_SECRET`, and
-   `ML_SERVICE_API_KEY`. The server does not start without them.
-2. ML service: the same `ML_SERVICE_API_KEY`, and `CORS_ORIGINS` with the address of the website.
-3. Frontend: `VITE_API_URL` and `VITE_ML_API_URL` with the https addresses, set before the build (the security policy contains them).
-4. Check `TRUST_PROXY_HOPS` on the hosting service (see `nalvia_backend/.env.example`). Limits per visitor depend on it.
-5. In MongoDB Atlas allow only the addresses of the servers, and give the database user access to this database only.
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) has the steps for Vercel, Render and FastAPI Cloud, and what each server needs.
 
 Never commit `.env` files, `firebase-service-account.json`, API keys or model files; they are covered by `.gitignore`.
 

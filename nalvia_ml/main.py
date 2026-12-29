@@ -30,7 +30,7 @@ from rag_service import rag_service  # noqa: E402
 INTERNAL_API_KEY = os.getenv('ML_SERVICE_API_KEY', '')
 RUNNING_IN_CLOUD = bool(os.getenv('FASTAPICLOUD_DEPLOYMENT_ID'))
 # Origins allowed to call /api/predict from the browser (comma-separated), e.g. https://nalvia.vercel.app
-CORS_ORIGINS = [o.strip() for o in os.getenv('CORS_ORIGINS', 'http://localhost:8080').split(',') if o.strip()]
+CORS_ORIGINS = [o.strip().rstrip('/') for o in os.getenv('CORS_ORIGINS', 'http://localhost:8080').split(',') if o.strip()]
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 IMAGE_EXTENSIONS = ('.png', '.jpg', '.jpeg')
 # /api/predict is open to everybody and one photo is checked at a time. Only this many may wait, so a flood of
@@ -43,10 +43,7 @@ async def lifespan(_app: FastAPI):
     skin_model.load_model()
     if not os.getenv('GROQ_API_KEY'):
         print('⚠️ GROQ_API_KEY not set - photos and scanned PDFs cannot be read')
-    try:
-        rag_service.initialize()
-    except Exception as e:
-        print(f'⚠️ RAG disabled: {e}')
+    rag_service.ensure_ready()
     yield
 
 
@@ -111,7 +108,7 @@ def require_backend(x_internal_key: Optional[str] = Header(default=None)):
 
 
 def require_rag():
-    if not rag_service.is_initialized:
+    if not rag_service.ensure_ready():
         raise HTTPException(503, 'RAG service not initialized')
 
 

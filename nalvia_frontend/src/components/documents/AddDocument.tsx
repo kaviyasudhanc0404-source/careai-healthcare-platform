@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { useWakeMlService } from '@/hooks/useWakeMlService';
 import { ApiError, apiFetch } from '@/lib/api';
 import { analyzeDocument, type ExtractedMedicalData, type OCRProgress } from '@/services/ocrService';
 import { ASSISTANT, NalanMark } from '@/components/brand/Logo';
@@ -28,6 +29,7 @@ const AddDocument: React.FC<{ onClose: () => void; onSaved: () => void }> = ({ o
   const [progress, setProgress] = useState<OCRProgress | null>(null);
   const [found, setFound] = useState<ExtractedMedicalData | null>(null);
   const [busy, setBusy] = useState<'reading' | 'saving' | null>(null);
+  useWakeMlService();
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 

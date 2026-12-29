@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { HttpError } from '../lib/httpError.js';
 import { cleanEmail, cleanText, pageOf, wholeNumber } from '../lib/input.js';
-import { allowOnly } from '../lib/rateLimit.js';
+import { allowOnly, visitorIp } from '../lib/rateLimit.js';
 import { requireAdmin } from '../middleware/auth.js';
 import { route } from '../middleware/errors.js';
 import { checkIds } from '../middleware/safeInput.js';
@@ -16,7 +16,7 @@ const ROLES = ['Patient', 'Doctor', 'Visitor'] as const;
 // Submit a platform review (public); an admin decides whether it is shown
 router.post('/', route(async (req, res) => {
   if (!(await getSettings()).enablePlatformReviews) throw new HttpError(403, 'Reviews are currently turned off');
-  allowOnly(`review:${req.ip}`, 5, 60, 'Too many reviews. Please try again later.');
+  allowOnly(`review:${visitorIp(req)}`, 5, 60, 'Too many reviews. Please try again later.');
   const name = cleanText(req.body.name, 80);
   const review = cleanText(req.body.review, 1000);
   if (!name || !review) throw new HttpError(400, 'Please write your name and your review');

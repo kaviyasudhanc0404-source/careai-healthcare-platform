@@ -184,7 +184,7 @@ Both are written in the approve route of `nalvia_backend/src/routes/admin.ts` an
 ## 🔧 Backend Implementation
 
 ### Profile Completion Validation
-**File:** `backend/src/routes/doctors.ts`
+**File:** `nalvia_backend/src/routes/doctors.ts`
 
 ```typescript
 const isProfileComplete = !!(
@@ -205,7 +205,7 @@ const isProfileComplete = !!(
 ```
 
 ### Approval/Disapproval Endpoint
-**File:** `backend/src/routes/admin.ts`
+**File:** `nalvia_backend/src/routes/admin.ts`
 
 **Route:** `PUT /api/admin/doctors/:id/approve`
 
@@ -357,11 +357,7 @@ Response: { notification: {...} }
 ## 🔧 Configuration
 
 ### Email Service
-Ensure `backend/src/services/emailService.ts` is configured:
-```typescript
-GMAIL_USER=your-email@gmail.com
-GMAIL_APP_PASSWORD=your-app-password
-```
+See [EMAIL_SETUP.md](EMAIL_SETUP.md).
 
 ### Database Fields
 Doctor model must include:
