@@ -10,7 +10,7 @@
     1. Copies the data folder to a temporary work folder
     2. Starts a temporary MongoDB 8.0.12 (portable ZIP, no install, no admin) on port 27018
     3. mongodump  the 'careai' database
-    4. mongorestore it into the Atlas cluster from MONGO_URI in careai_backend\.env
+    4. mongorestore it into the Atlas cluster from MONGO_URI in nalvia_backend\.env
     5. Compares document counts (local vs Atlas) for every collection
     6. Stops the temporary MongoDB
 
@@ -19,7 +19,7 @@
 #>
 param(
   [string]$DataDir = 'C:\Program Files\MongoDB\Server\8.0\data',
-  [string]$WorkDir = (Join-Path $env:TEMP 'careai-mongo-migration'),
+  [string]$WorkDir = (Join-Path $env:TEMP 'nalvia-mongo-migration'),
   [string]$Database = 'careai',
   [int]$Port = 27018,
   # Use -Drop to replace collections that already exist in Atlas (re-run after a partial restore)
@@ -28,7 +28,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$backendEnv = Join-Path $root 'careai_backend\.env'
+$backendEnv = Join-Path $root 'nalvia_backend\.env'
 
 function Write-Step($text) { Write-Host "`n=== $text ===" -ForegroundColor Cyan }
 
@@ -107,7 +107,7 @@ try {
 
   # ---------- Verify counts ----------
   Write-Step 'Verifying document counts (local vs Atlas)'
-  $python = Join-Path $root 'careai_ml\venv\Scripts\python.exe'
+  $python = Join-Path $root 'nalvia_ml\venv\Scripts\python.exe'
   $verify = @"
 import sys
 from pymongo import MongoClient

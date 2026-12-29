@@ -7,7 +7,7 @@ Every email is sent from **Nalvia** through [Brevo](https://www.brevo.com) (free
 1. In Brevo, open **Senders & Domains** and verify the address the emails come from. For production, verify
    your own domain too, so the emails do not land in spam.
 2. Open **SMTP & API -> API Keys** and create a key.
-3. Put both in `careai_backend/.env`:
+3. Put both in `nalvia_backend/.env`:
 
    ```env
    BREVO_API_KEY=...
@@ -19,7 +19,7 @@ Every email is sent from **Nalvia** through [Brevo](https://www.brevo.com) (free
 
 ## Where things are
 
-| File in `careai_backend/src` | What it does |
+| File in `nalvia_backend/src` | What it does |
 |---|---|
 | `lib/brevoMail.ts` | The only place that talks to Brevo |
 | `lib/emailTemplate.ts` | The one design all emails share (HTML and plain text) |

@@ -1,6 +1,6 @@
 # Nalan: the patient chat and the doctor chat
 
-Both chats use the same screen (`careai_frontend/src/components/assistant/`), the same routes
+Both chats use the same screen (`nalvia_frontend/src/components/assistant/`), the same routes
 (`routes/chatRoutes.ts`) and the same way to ask the model (`services/assistant.ts`). They differ in what Nalan knows
 and in how it writes.
 
@@ -119,5 +119,5 @@ Only one of them:
 
 ## Adding medical knowledge
 
-Put `.txt` or `.pdf` files in `careai_ml/knowledge_base/medical_docs/`. They are indexed when the
+Put `.txt` or `.pdf` files in `nalvia_ml/knowledge_base/medical_docs/`. They are indexed when the
 `knowledge_chunks` collection is empty at startup. Only the patient chat uses them.

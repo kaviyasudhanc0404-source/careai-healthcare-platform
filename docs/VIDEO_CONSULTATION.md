@@ -50,7 +50,7 @@ backend/
 ### Frontend Components
 
 ```
-careai_frontend/src/
+nalvia_frontend/src/
 ├── components/
 │   └── video/
 │       ├── VideoConsultationRoom.tsx      # Main video call UI

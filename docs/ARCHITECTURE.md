@@ -8,7 +8,7 @@ COMPUTER VISION FOR SKIN DISEASE DETECTION
 
 Technology: Convolutional Neural Network (EfficientNet-B0, transfer learning, 23 DermNet classes)
 Framework: trained with PyTorch on Kaggle, served with ONNX Runtime
-Model File: careai_ml/models/skin_disease_model.onnx
+Model File: nalvia_ml/models/skin_disease_model.onnx
 
 How it works:
 • Takes 224x224 RGB images as input
@@ -18,7 +18,7 @@ How it works:
 • Provides top-3 alternative diagnoses
 • Accuracy on the DermNet test set: top-1 60%, top-3 79%
 
-Skin conditions detected: the 23 DermNet classes in careai_ml/models/skin_classes.json
+Skin conditions detected: the 23 DermNet classes in nalvia_ml/models/skin_classes.json
 
 Image preprocessing steps:
 1. Convert image to RGB color format
@@ -433,13 +433,13 @@ HOW TO RUN THE APPLICATION
 
 QUICK START:
   1. Copy model file to ml-service/models/
-  2. Run: .\careai_backend\scripts\start-services.ps1
+  2. Run: .\nalvia_backend\scripts\start-services.ps1
   3. Open: http://localhost:8080
 
 MANUAL START:
-  • ML Service: cd careai_ml && fastapi dev main.py --port 5000
-  • Backend: cd careai_backend && npm run dev
-  • Frontend: cd careai_frontend && npm run dev
+  • ML Service: cd nalvia_ml && fastapi dev main.py --port 5000
+  • Backend: cd nalvia_backend && npm run dev
+  • Frontend: cd nalvia_frontend && npm run dev
 
 =================================================================
 

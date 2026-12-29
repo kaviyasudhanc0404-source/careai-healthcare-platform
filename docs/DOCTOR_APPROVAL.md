@@ -94,7 +94,7 @@ Confirms Decision
 ## 🎨 UI Components
 
 ### 1. DoctorReviewModal (Admin-side)
-**Location:** `careai_frontend/src/components/DoctorReviewModal.tsx`
+**Location:** `nalvia_frontend/src/components/DoctorReviewModal.tsx`
 
 **Features:**
 - **Profile Review Section:**
@@ -126,7 +126,7 @@ Confirms Decision
 - Clear error messages
 
 ### 2. DoctorApprovalStatus Banner (Doctor-side)
-**Location:** `careai_frontend/src/components/DoctorApprovalStatus.tsx`
+**Location:** `nalvia_frontend/src/components/DoctorApprovalStatus.tsx`
 
 **Updated States:**
 - **🟠 Profile Incomplete:** Lists all 9 required fields
@@ -134,7 +134,7 @@ Confirms Decision
 - **🔴 Account Blocked:** "Contact support"
 
 ### 3. Admin Dashboard Enhancements
-**Location:** `careai_frontend/src/pages/admin/DoctorManagement.tsx`
+**Location:** `nalvia_frontend/src/pages/admin/DoctorManagement.tsx`
 
 **Changes:**
 - "Approve" button → "Review Profile" button
@@ -147,7 +147,7 @@ Confirms Decision
 ## 📧 Email Notifications
 
 The doctor gets the decision by email and as an in-app notification, with the same title and text.
-Both are written in the approve route of `careai_backend/src/routes/admin.ts` and sent with
+Both are written in the approve route of `nalvia_backend/src/routes/admin.ts` and sent with
 `sendNoticeEmail` (see [EMAIL_SETUP.md](EMAIL_SETUP.md)).
 
 | Decision | Title | Reason |

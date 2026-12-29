@@ -6,10 +6,10 @@ A healthcare platform for patients, doctors and admins with AI-assisted skin-dis
 
 ```
 MINI_FULL/
-├── careai_frontend/    React + TypeScript frontend (Vite, Tailwind, shadcn/ui)   :8080
-├── careai_backend/     Node.js + Express + MongoDB API                           :5086
+├── nalvia_frontend/    React + TypeScript frontend (Vite, Tailwind, shadcn/ui)   :8080
+├── nalvia_backend/     Node.js + Express + MongoDB API                           :5086
 │   └── scripts/        Start and stop all three services (Windows)
-├── careai_ml/          Python FastAPI service: skin-disease model + RAG          :5000
+├── nalvia_ml/          Python FastAPI service: skin-disease model + RAG          :5000
 │   ├── models/         Trained model files (not in git)
 │   └── knowledge_base/ Medical documents indexed for RAG
 └── docs/               Feature documentation
@@ -32,7 +32,7 @@ MINI_FULL/
 
 ### 1. Backend
 ```bash
-cd careai_backend
+cd nalvia_backend
 npm install
 cp .env.example .env      # fill in JWT_SECRET, MongoDB, Brevo, API keys, etc.
 npm run seed -- you@example.com   # first admin (password is shown once), and sample doctors while developing
@@ -40,35 +40,35 @@ npm run seed -- you@example.com   # first admin (password is shown once), and sa
 
 ### 2. Frontend
 ```bash
-cd careai_frontend
+cd nalvia_frontend
 npm install
 # Optional: cp .env.example .env to change the API URLs
 ```
 
 ### 3. ML service
 ```bash
-cd careai_ml
+cd nalvia_ml
 python -m venv venv
 .\venv\Scripts\activate          # Windows  (Linux/macOS: source venv/bin/activate)
 pip install -r requirements.txt
 cp .env.example .env              # add GROQ_API_KEY for RAG features
 ```
 
-The skin model (`careai_ml/models/skin_disease_model.onnx`, EfficientNet-B0, 23 DermNet classes) and the embedding model (`careai_ml/models/embeddings/`) run with ONNX Runtime. Model files are not stored in git; retrain with `careai_ml/training/skin_model_training.ipynb` on Kaggle.
+The skin model (`nalvia_ml/models/skin_disease_model.onnx`, EfficientNet-B0, 23 DermNet classes) and the embedding model (`nalvia_ml/models/embeddings/`) run with ONNX Runtime. Model files are not stored in git; retrain with `nalvia_ml/training/skin_model_training.ipynb` on Kaggle.
 
 ## Running
 
 On Windows, start everything at once:
 ```powershell
-.\careai_backend\scripts\start-services.ps1   # opens one window per service
-.\careai_backend\scripts\stop-services.ps1    # frees ports 5086, 5000 and 8080
+.\nalvia_backend\scripts\start-services.ps1   # opens one window per service
+.\nalvia_backend\scripts\stop-services.ps1    # frees ports 5086, 5000 and 8080
 ```
 
 Or run each service manually:
 ```bash
-cd careai_backend  && npm run dev                    # http://localhost:5086
-cd careai_ml       && fastapi dev main.py --port 5000  # http://localhost:5000 (API docs at /docs)
-cd careai_frontend && npm run dev                    # http://localhost:8080
+cd nalvia_backend  && npm run dev                    # http://localhost:5086
+cd nalvia_ml       && fastapi dev main.py --port 5000  # http://localhost:5000 (API docs at /docs)
+cd nalvia_frontend && npm run dev                    # http://localhost:8080
 ```
 
 ## Backend scripts
@@ -90,14 +90,14 @@ cd careai_frontend && npm run dev                    # http://localhost:8080
 - **Change password**: the current password is checked first. Every other device is signed out.
 - **Change email**: needs the password and a 6-digit code sent to the new address. The old address is told about it.
 - **Delete account** (patient and doctor profile): confirmed with an emailed code. `deleteAccount` in
-  `careai_backend/src/services/accountService.ts` removes the MongoDB records, every version of the report files in
+  `nalvia_backend/src/services/accountService.ts` removes the MongoDB records, every version of the report files in
   Backblaze, the searchable report text, the Cloudinary photo and the Firebase sign-in. Removing a user as an admin
   uses the same function. For patients with reports the ML service must be running.
 - Emails are described in [docs/EMAIL_SETUP.md](docs/EMAIL_SETUP.md).
 
 ## ML service API
 
-FastAPI app in `careai_ml/main.py`. Routes marked *backend* need the `X-Internal-Key` header (`ML_SERVICE_API_KEY`), so only the Node backend can call them.
+FastAPI app in `nalvia_ml/main.py`. Routes marked *backend* need the `X-Internal-Key` header (`ML_SERVICE_API_KEY`), so only the Node backend can call them.
 
 | Endpoint | Caller | Description |
 |---|---|---|
@@ -107,7 +107,7 @@ FastAPI app in `careai_ml/main.py`. Routes marked *backend* need the `X-Internal
 | `POST /read-file` | backend | Text of a photo, PDF, Word or text file a patient sent |
 | `POST /store-document`, `/delete-document` | backend | Add or remove a patient's report in the vector database |
 
-Deploy to FastAPI Cloud from `careai_ml/` with `fastapi deploy` (files listed in `.fastapicloudignore` are not uploaded).
+Deploy to FastAPI Cloud from `nalvia_ml/` with `fastapi deploy` (files listed in `.fastapicloudignore` are not uploaded).
 
 ## Documentation
 
@@ -137,7 +137,7 @@ Deploy to FastAPI Cloud from `careai_ml/` with `fastapi deploy` (files listed in
    `ML_SERVICE_API_KEY`. The server does not start without them.
 2. ML service: the same `ML_SERVICE_API_KEY`, and `CORS_ORIGINS` with the address of the website.
 3. Frontend: `VITE_API_URL` and `VITE_ML_API_URL` with the https addresses, set before the build (the security policy contains them).
-4. Check `TRUST_PROXY_HOPS` on the hosting service (see `careai_backend/.env.example`). Limits per visitor depend on it.
+4. Check `TRUST_PROXY_HOPS` on the hosting service (see `nalvia_backend/.env.example`). Limits per visitor depend on it.
 5. In MongoDB Atlas allow only the addresses of the servers, and give the database user access to this database only.
 
 Never commit `.env` files, `firebase-service-account.json`, API keys or model files; they are covered by `.gitignore`.

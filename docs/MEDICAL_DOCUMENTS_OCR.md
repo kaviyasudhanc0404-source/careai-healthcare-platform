@@ -6,7 +6,7 @@ and Nalan uses it in every answer ([RAG.md](RAG.md)).
 ## Adding a document
 
 1. The browser sends the file to `POST /api/rag/parse-medical-document`.
-2. The ML service reads it (`careai_ml/file_reader.py`): PDFs with text directly, photos and scanned PDFs with a vision
+2. The ML service reads it (`nalvia_ml/file_reader.py`): PDFs with text directly, photos and scanned PDFs with a vision
    model.
 3. The AI sorts the text into diagnoses, medicines, results and allergies (`services/reportParser.ts`). The patient
    compares this with the paper before saving.
