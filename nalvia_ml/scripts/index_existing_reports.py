@@ -5,7 +5,7 @@ answer personally from reports uploaded BEFORE the move to MongoDB Vector Search
 
 Safe to run more than once: each document replaces its own old chunks.
 
-Run from the careai_ml folder:
+Run from the nalvia_ml folder:
     venv\\Scripts\\python.exe scripts\\index_existing_reports.py
 """
 import os
@@ -24,11 +24,11 @@ from pymongo import MongoClient  # noqa: E402
 
 from rag_service import rag_service  # noqa: E402
 
-BACKEND_ENV = os.path.join(os.path.dirname(BASE_DIR), 'careai_backend', '.env')
+BACKEND_ENV = os.path.join(os.path.dirname(BASE_DIR), 'nalvia_backend', '.env')
 
 
 def build_document_text(doc: dict) -> str:
-    """Same layout as buildDocumentText() in careai_backend/src/routes/medicalDocuments.ts"""
+    """Same layout as buildDocumentText() in nalvia_backend/src/routes/medicalDocuments.ts"""
     d = doc.get('extractedData') or {}
     upload_date = doc.get('uploadDate') or datetime.utcnow()
     notes = doc.get('notes')
@@ -55,7 +55,7 @@ def build_document_text(doc: dict) -> str:
 def main():
     app_uri = dotenv_values(BACKEND_ENV).get('MONGO_URI', '')
     if not app_uri or '127.0.0.1' in app_uri or 'localhost' in app_uri:
-        print("❌ MONGO_URI in careai_backend/.env must point to MongoDB Atlas")
+        print("❌ MONGO_URI in nalvia_backend/.env must point to MongoDB Atlas")
         return 1
 
     rag_service.initialize()

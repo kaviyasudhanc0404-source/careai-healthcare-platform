@@ -26,16 +26,16 @@ Write-Host "Starting Nalvia services..." -ForegroundColor Cyan
 5086, 5000, 8080 | ForEach-Object { Stop-ProcessOnPort -Port $_ }
 
 Write-Host "Backend    (port 5086)" -ForegroundColor Cyan
-Start-ServiceWindow -Path "$root\careai_backend" -Command "npm run dev"
+Start-ServiceWindow -Path "$root\nalvia_backend" -Command "npm run dev"
 Start-Sleep -Seconds 5
 
 Write-Host "ML service (port 5000)" -ForegroundColor Cyan
-$python = if (Test-Path "$root\careai_ml\venv\Scripts\python.exe") { ".\venv\Scripts\python.exe" } else { "python" }
-Start-ServiceWindow -Path "$root\careai_ml" -Command "& $python -m uvicorn main:app --port 5000"
+$python = if (Test-Path "$root\nalvia_ml\venv\Scripts\python.exe") { ".\venv\Scripts\python.exe" } else { "python" }
+Start-ServiceWindow -Path "$root\nalvia_ml" -Command "& $python -m uvicorn main:app --port 5000"
 Start-Sleep -Seconds 3
 
 Write-Host "Frontend   (port 8080)" -ForegroundColor Cyan
-Start-ServiceWindow -Path "$root\careai_frontend" -Command "npm run dev"
+Start-ServiceWindow -Path "$root\nalvia_frontend" -Command "npm run dev"
 
 Write-Host ""
 Write-Host "All services started:" -ForegroundColor Green

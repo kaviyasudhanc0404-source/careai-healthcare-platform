@@ -7,7 +7,7 @@ One-time migration: copy everything from the old local ChromaDB into MongoDB Atl
 Safe to run more than once (knowledge chunks are upserted by their Chroma id,
 patient documents replace their own old chunks).
 
-Run from the careai_ml folder:
+Run from the nalvia_ml folder:
     venv\\Scripts\\python.exe scripts\\migrate_chroma_to_mongo.py
 Needs: pip install chromadb   (only for this script)
 """

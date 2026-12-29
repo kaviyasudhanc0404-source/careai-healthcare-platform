@@ -88,7 +88,7 @@ class RAGService:
 
             # Connect to MongoDB Atlas (vector cluster)
             if not MONGODB_VECTOR_URI:
-                raise Exception("MONGODB_VECTOR_URI is not set in careai_ml/.env")
+                raise Exception("MONGODB_VECTOR_URI is not set in nalvia_ml/.env")
             print("🔄 Connecting to MongoDB Atlas vector cluster...")
             self.mongo_client = MongoClient(MONGODB_VECTOR_URI, serverSelectionTimeoutMS=20000)
             self.mongo_client.admin.command('ping')
