@@ -37,9 +37,9 @@ const AskBox: React.FC<AskBoxProps> = ({ ideas, compact, className }) => {
         </Button>
       </form>
       {ideas && (
-        <div className="mt-3 flex flex-wrap justify-center gap-2">
+        <div className="no-scrollbar mt-3 gap-2 max-md:swipe-row md:flex md:flex-wrap md:justify-center">
           {ideas.map((idea) => (
-            <button key={idea} type="button" onClick={() => setText(idea)} className={cn('rounded-full border bg-card/60 px-3.5 py-2 text-[13px] font-medium transition hover:-translate-y-0.5 hover:border-cobalt-300 hover:bg-card', idea === text && 'border-cobalt-400 bg-card')}>{idea}</button>
+            <button key={idea} type="button" onClick={() => setText(idea)} className={cn('shrink-0 snap-start rounded-full border bg-card/60 px-3.5 py-2 text-[13px] font-medium transition md:hover:-translate-y-0.5 md:hover:border-cobalt-300 md:hover:bg-card', idea === text && 'border-cobalt-400 bg-card')}>{idea}</button>
           ))}
         </div>
       )}

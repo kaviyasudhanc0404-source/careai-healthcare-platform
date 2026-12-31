@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useScroll } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
-import { BRAND, Logo } from '@/components/brand/Logo';
+import LogoLink from '@/components/brand/LogoLink';
 import { ArrowRight } from '@/components/icons';
 import ThemeToggle from '@/components/shell/ThemeToggle';
 import { Button } from '@/components/ui/button';
@@ -70,10 +70,10 @@ const MenuButton: React.FC<{ open: boolean; onClick: () => void }> = ({ open, on
  * edge of the question box. On phones the same bar opens downwards to show the menu.
  */
 const SiteHeader: React.FC = () => {
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
   const { scrollYProgress } = useScroll();
   const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => setOpen(false), [key]);
   useEffect(() => {
     if (!open) return;
     const close = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
@@ -90,9 +90,7 @@ const SiteHeader: React.FC = () => {
         {/* The radius is half the height of the closed bar, so it is a capsule until the menu opens */}
         <div className="site-bar pointer-events-auto relative mx-auto max-w-[60rem] rounded-[1.875rem] backdrop-blur-xl">
           <div className="flex h-[3.75rem] items-center justify-between p-2 lg:grid lg:grid-cols-[1fr_auto_1fr]">
-            <Link to="/" aria-label={`${BRAND} home`} className="flex h-full items-center justify-self-start rounded-full pl-2.5 pr-3">
-              <Logo className="text-[1.4rem] md:max-lg:text-[0px]" markClassName="h-8 w-8" />
-            </Link>
+            <LogoLink className="h-full justify-self-start pl-2.5 pr-3" logoClassName="text-[1.4rem] md:max-lg:text-[0px]" markClassName="h-8 w-8" />
             <Links />
             <div className="flex items-center gap-1 justify-self-end">
               <ThemeToggle className="max-md:hidden" />

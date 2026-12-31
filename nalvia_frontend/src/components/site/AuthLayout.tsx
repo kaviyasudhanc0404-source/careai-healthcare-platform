@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { ArrowRight, Check, Lock, Stethoscope, User, type IconType } from '@/components/icons';
 import Lights from '@/components/brand/Lights';
-import { BRAND, Logo, NalanMark } from '@/components/brand/Logo';
+import { NalanMark } from '@/components/brand/Logo';
+import LogoLink from '@/components/brand/LogoLink';
 import { Notched, cornerClass } from '@/components/kit';
 import GoogleAuthButton from '@/components/GoogleAuthButton';
 import ThemeToggle from '@/components/shell/ThemeToggle';
@@ -66,7 +67,7 @@ const AuthLayout: React.FC<AuthLayoutProps> = ({ mode, role, onRole, title, chil
           {open ? (
             <div className="relative grid h-full [--glow-1:231_90%_58%] animate-in fade-in items-center gap-8 p-3 pt-6 duration-700 sm:p-8 lg:grid-cols-[1fr_minmax(24rem,29rem)] lg:gap-12 lg:p-6 lg:pl-12">
               <div className="flex h-full flex-col justify-between gap-6 px-3 lg:py-6">
-                <Link to="/" aria-label={`${BRAND} home`} className="w-fit"><Logo className="text-2xl" /></Link>
+                <LogoLink logoClassName="text-2xl" />
                 <div>
                   <NalanMark className="mb-8 h-28 w-28 max-lg:hidden xl:h-36 xl:w-36" />
                   <p className="max-w-xl font-display text-3xl font-bold leading-[1.02] tracking-[-0.04em] sm:text-5xl xl:text-6xl">{door.line}</p>

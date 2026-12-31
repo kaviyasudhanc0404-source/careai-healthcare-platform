@@ -99,7 +99,7 @@ export function AssistantWorkspace<Extras>({
         <div className={cn('relative flex items-center justify-end gap-2', !empty && !big && cn('rounded-full border bg-card/90 p-1.5 shadow-lg backdrop-blur-xl', !about && 'pl-5'))}>
           {!empty && (
             <>
-              {about && <PersonAvatar name={about.name} src={about.avatar} className="h-9 w-9 rounded-full text-xs max-[25rem]:hidden" />}
+              {about && <PersonAvatar name={about.name} src={about.avatar} className="h-9 w-9 rounded-full text-xs max-[400px]:hidden" />}
               <div className="mr-auto min-w-0 leading-tight">
                 <p className="truncate font-display text-base font-semibold">{about?.name ?? title}</p>
                 {about && <p className="truncate text-xs text-muted-foreground">{about.note ?? title}</p>}

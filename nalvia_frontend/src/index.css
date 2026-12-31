@@ -298,12 +298,62 @@
     @apply animate-voice;
   }
 
+  /* A row to swipe sideways, up to the edges of the screen; the next .swipe-card peeks in. Swiping past its
+     end does not take the browser back a page. Use with max-md: or max-lg: */
+  .swipe-row {
+    --bleed: 1rem;
+    @apply flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain;
+    margin-inline: calc(var(--bleed) * -1);
+    padding-inline: var(--bleed);
+    scroll-padding-inline: var(--bleed);
+
+    @screen sm {
+      --bleed: 1.5rem;
+    }
+  }
+  .swipe-card {
+    @apply w-[78%] max-w-xs shrink-0 snap-start;
+  }
+
+  /* Added to a .swipe-row: the card in the middle faces you, its neighbours turn away behind it. Flat where scroll timelines are missing */
+  .swipe-deck {
+    --card: min(70vw, 20rem);
+    padding-inline: calc(50% - var(--card) / 2 + var(--bleed));
+  }
+  .swipe-deck > * {
+    @apply relative shrink-0 snap-center;
+    width: var(--card);
+  }
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .swipe-deck > * {
+        view-timeline: --turn inline;
+        animation: deck-lift linear both;
+        animation-timeline: --turn;
+      }
+      .swipe-deck > * > * {
+        animation: deck-turn linear both;
+        animation-timeline: --turn;
+      }
+    }
+  }
+
   .no-scrollbar {
     scrollbar-width: none;
   }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+}
+
+@keyframes deck-lift {
+  0%, 100% { z-index: 0; }
+  50% { z-index: 9; }
+}
+@keyframes deck-turn {
+  0% { transform: perspective(50rem) translateX(-24%) rotateY(-42deg) scale(0.8); }
+  50% { transform: none; }
+  100% { transform: perspective(50rem) translateX(24%) rotateY(42deg) scale(0.8); }
 }
 
 /* Changing the theme spreads from the button as a circle (see src/theme/useTheme.ts) */

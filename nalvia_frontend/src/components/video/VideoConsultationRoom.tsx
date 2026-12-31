@@ -3,7 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { BRAND, BrandLoader, Logo } from '@/components/brand/Logo';
+import { BRAND, BrandLoader } from '@/components/brand/Logo';
+import LogoLink from '@/components/brand/LogoLink';
 import Lights from '@/components/brand/Lights';
 import { doctorName } from '@/components/doctors/doctor';
 import {
@@ -358,12 +359,12 @@ const VideoConsultationRoom: React.FC = () => {
   };
 
   // Leave without ending the visit; it can be opened again while time is left
-  const handleExit = async () => {
+  const handleExit = async (go: () => void) => {
     if (hasJoined && !(await confirmAction({ title: 'Leave this call?', text: 'You can come back while there is time left.', action: 'Leave call' }))) return;
     jitsiApiRef.current?.dispose();
     jitsiApiRef.current = null;
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
-    navigate(-1);
+    go();
   };
 
   // Ending closes the visit for both people
@@ -423,8 +424,9 @@ const VideoConsultationRoom: React.FC = () => {
     <div className={cn('dark relative isolate flex h-[100dvh] flex-col text-foreground', hasJoined ? 'bg-ink' : 'aurora-stage')}>
       {!hasJoined && <Lights className="-z-10" />}
       <header className="flex h-16 shrink-0 items-center gap-3 px-3 sm:px-6">
-        <Button variant="ghost" size="icon" onClick={handleExit} aria-label="Leave"><ArrowLeft /></Button>
-        <Logo className="max-sm:hidden" />
+        <Button variant="ghost" size="icon" onClick={() => handleExit(() => navigate(-1))} aria-label="Leave"><ArrowLeft /></Button>
+        {/* Asks first during a call, like the back arrow */}
+        <LogoLink className="max-sm:hidden" onClick={(e) => { e.preventDefault(); handleExit(() => navigate('/')); }} />
         {hasJoined && <p className="min-w-0 truncate font-semibold sm:ml-3">{other}</p>}
         {hasJoined && remainingTime !== null && (
           <p

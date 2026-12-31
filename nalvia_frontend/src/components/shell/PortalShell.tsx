@@ -1,7 +1,8 @@
 import React, { ReactNode, Suspense, useState } from 'react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { BrandLoader, Logo } from '@/components/brand/Logo';
+import { BrandLoader } from '@/components/brand/Logo';
+import LogoLink from '@/components/brand/LogoLink';
 import { LogOut, Search, User } from '@/components/icons';
 import { PersonAvatar } from '@/components/kit';
 import {
@@ -32,10 +33,8 @@ const PortalShell: React.FC<PortalShellProps> = ({ useNav, bell }) => {
 
       <header className="shell-bar sticky top-0 z-30 border-b border-transparent bg-background/60 backdrop-blur-xl">
         <div className="container-page flex h-[4.25rem] items-center gap-2 sm:gap-3">
-          <Link to={items[0].href} className="flex items-center gap-3" aria-label="Go to your dashboard">
-            <Logo />
-            <span className="hidden rounded-full border px-2.5 py-0.5 text-xs font-semibold text-muted-foreground sm:block">{portal}</span>
-          </Link>
+          <LogoLink />
+          <span className="hidden rounded-full border px-2.5 py-0.5 text-xs font-semibold text-muted-foreground sm:block">{portal}</span>
 
           <button
             type="button"

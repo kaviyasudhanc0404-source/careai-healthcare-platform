@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useLoad } from '@/hooks/useLoad';
-import { Logo, BrandLoader } from '@/components/brand/Logo';
+import { BrandLoader } from '@/components/brand/Logo';
+import LogoLink from '@/components/brand/LogoLink';
 import { doctorName, rupees } from '@/components/doctors/doctor';
 import { ArrowRight, Star, Video } from '@/components/icons';
 import { EmptyState, Panel, PersonAvatar } from '@/components/kit';
@@ -22,7 +23,7 @@ const VideoConsultationSummary: React.FC = () => {
 
   return (
     <div className="min-h-[100dvh]">
-      <header className="container-page flex h-[4.5rem] items-center justify-between"><Link to="/" aria-label="Home"><Logo /></Link></header>
+      <header className="container-page flex h-[4.5rem] items-center justify-between"><LogoLink /></header>
       <main className="container-page max-w-4xl pb-16 pt-4">
         {failed && !data ? (
           <EmptyState icon={Video} title="This summary did not open" text="It may belong to someone else, or the link is old." action={<Button asChild><Link to="/">Go home</Link></Button>} className="py-24" />

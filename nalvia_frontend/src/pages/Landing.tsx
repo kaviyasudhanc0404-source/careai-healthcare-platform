@@ -63,21 +63,22 @@ const Tools: React.FC = () => {
             </button>
           </SkinScanDialog>
         </Reveal>
-        {[
-          { icon: Video, to: '/doctors', title: 'See a doctor from home', text: 'Pick a free slot, then meet by video. A summary of the call waits in your account.', tone: 'brand' as const },
-          { icon: FileText, to: '/features', title: 'One home for reports', text: 'Photograph a report once. Its medicines, results and allergies are read out for you.', tone: 'ai' as const },
-          { icon: Heart, to: '/features', title: 'A log you will keep', text: 'Visits, questions and documents sit on one timeline you can search and download.', tone: 'wait' as const },
-        ].map(({ icon, to, title, text, tone }, i) => (
-          <Reveal key={title} delay={i * 0.07} className="md:col-span-2">
-            <Link to={to} className="block h-full rounded-panel transition-transform duration-300 hover:-translate-y-1">
+        {/* On phones one row to swipe, where the next card peeks in; three columns from tablets up */}
+        <Reveal className="no-scrollbar gap-4 max-md:swipe-row max-md:-my-2 max-md:py-2 sm:gap-5 md:col-span-6 md:grid md:grid-cols-3">
+          {[
+            { icon: Video, to: '/doctors', title: 'See a doctor from home', text: 'Pick a free slot, then meet by video. A summary of the call waits in your account.', tone: 'brand' as const },
+            { icon: FileText, to: '/features', title: 'One home for reports', text: 'Photograph a report once. Its medicines, results and allergies are read out for you.', tone: 'ai' as const },
+            { icon: Heart, to: '/features', title: 'A log you will keep', text: 'Visits, questions and documents sit on one timeline you can search and download.', tone: 'wait' as const },
+          ].map(({ icon, to, title, text, tone }) => (
+            <Link key={title} to={to} className="block rounded-panel transition-transform duration-300 hover:-translate-y-1 max-md:swipe-card">
               <Notched wrapClassName="h-full" className="bg-card p-6">
                 <IconTile icon={icon} tone={tone} size="lg" />
                 <h3 className="mt-7 text-xl font-semibold">{title}</h3>
                 <p className="mt-2 text-muted-foreground">{text}</p>
               </Notched>
             </Link>
-          </Reveal>
-        ))}
+          ))}
+        </Reveal>
       </div>
     </section>
   );
