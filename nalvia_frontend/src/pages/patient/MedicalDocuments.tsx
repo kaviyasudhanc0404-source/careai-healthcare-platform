@@ -70,7 +70,7 @@ const MedicalDocuments: React.FC = () => {
                     <IconTile icon={icon} tone={tone} size="lg" />
                     <span className="mt-6 block w-full truncate font-display text-lg font-semibold" title={item.fileName}>{item.fileName}</span>
                     <span className="text-sm text-muted-foreground">{[label, format(new Date(item.uploadDate), 'd MMM yyyy'), item.fileSize && fileSize(item.fileSize)].filter(Boolean).join(', ')}</span>
-                    {findings.length > 0 && <span className="mt-4 line-clamp-2 border-t pt-3 text-sm">{findings.map(({ label, items }) => `${items.length} ${(items.length === 1 ? { Diagnoses: 'diagnosis', Medicines: 'medicine', Results: 'result', Allergies: 'allergy' }[label] : label)?.toLowerCase()}`).join(', ')}</span>}
+                    <span className="mt-4 block w-full truncate border-t pt-3 text-sm">{findings.map(({ label, items }) => `${items.length} ${(items.length === 1 ? { Diagnoses: 'diagnosis', Medicines: 'medicine', Results: 'result', Allergies: 'allergy' }[label] : label)?.toLowerCase()}`).join(', ') || <span className="text-muted-foreground">Nothing read from it</span>}</span>
                   </button>
                   <Button variant="ghost" size="icon" onClick={() => remove(item)} disabled={deleting === item._id} aria-label={`Delete ${item.fileName}`} title="Delete" className="absolute right-3 top-3 text-muted-foreground hover:bg-ruby-100 hover:text-destructive"><Trash2 /></Button>
                 </li>

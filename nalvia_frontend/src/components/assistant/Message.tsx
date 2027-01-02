@@ -80,9 +80,9 @@ export function MessageRow<Extras>({ message, filesPath, onSettled, onRetry, ren
   const copy = () => navigator.clipboard.writeText(plain(message.text)).then(() => toast.success('Answer copied'), () => toast.error('Could not copy'));
 
   return (
-    <div className="flex gap-3 sm:gap-4">
+    <div className="flex gap-3 max-sm:flex-col sm:gap-4">
       <NalanMark state={writing ? 'writing' : 'still'} className="-mt-0.5 h-9 w-9 shrink-0 sm:h-11 sm:w-11" />
-      <div className="min-w-0 flex-1" aria-busy={writing}>
+      <div className="min-w-0 sm:flex-1" aria-busy={writing}>
         <RichText text={text} writing={writing} />
         {!writing && (
           <div className="animate-fade-up">

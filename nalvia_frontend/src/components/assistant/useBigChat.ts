@@ -5,7 +5,7 @@ const KEY = 'nalvia_big_chat';
 /** Lower screens, like a phone held sideways, have no room for the bars and the conversation */
 const startBig = () => (localStorage.getItem(KEY) ?? (window.matchMedia('(max-height: 30rem)').matches ? '1' : '0')) === '1';
 
-/** The chat over the whole window, without the top bar and the dock (`.big-chat` in index.css). The browser remembers the choice. `before` is called while the old size still stands. */
+/** The chat as one rounded panel over the window, without the top bar and the dock (`.big-chat` in index.css). The browser remembers the choice. `before` is called while the old size still stands. */
 export function useBigChat(before: () => void) {
   const [big, setBig] = useState(startBig);
 

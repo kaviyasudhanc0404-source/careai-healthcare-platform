@@ -46,7 +46,7 @@ const BookedPatients: React.FC<BookedPatientsProps> = ({ patients, waiting = 0, 
     return (
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-panel border bg-card p-4 pr-5">
         <IconTile icon={Calendar} size="lg" />
-        <div className="min-w-0 flex-1 basis-60">
+        <div className="min-w-0 flex-1 basis-48">
           <p className="font-semibold">No patient is booked with you right now</p>
           <p className="text-pretty text-sm text-muted-foreground">When you accept a visit, the patient appears here and {ASSISTANT} answers from their record.</p>
         </div>

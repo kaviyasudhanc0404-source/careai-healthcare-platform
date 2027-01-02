@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { saveDraft } from '@/components/assistant/draft';
 import { ASSISTANT, NalanMark } from '@/components/brand/Logo';
 import { ArrowRight } from '@/components/icons';
+import Scroller from '@/components/kit/Scroller';
 import { Button } from '@/components/ui/button';
 
 interface AskBoxProps {
@@ -37,11 +38,11 @@ const AskBox: React.FC<AskBoxProps> = ({ ideas, compact, className }) => {
         </Button>
       </form>
       {ideas && (
-        <div className="no-scrollbar mt-3 gap-2 max-md:swipe-row md:flex md:flex-wrap md:justify-center">
+        <Scroller wrapClassName="mt-3" className="gap-2 max-md:swipe-row md:flex md:flex-wrap md:justify-center">
           {ideas.map((idea) => (
             <button key={idea} type="button" onClick={() => setText(idea)} className={cn('shrink-0 snap-start rounded-full border bg-card/60 px-3.5 py-2 text-[13px] font-medium transition md:hover:-translate-y-0.5 md:hover:border-cobalt-300 md:hover:bg-card', idea === text && 'border-cobalt-400 bg-card')}>{idea}</button>
           ))}
-        </div>
+        </Scroller>
       )}
     </div>
   );

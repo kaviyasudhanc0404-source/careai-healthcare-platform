@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import LogoLink from '@/components/brand/LogoLink';
 import { ArrowRight } from '@/components/icons';
+import Scroller from '@/components/kit/Scroller';
 import ThemeToggle from '@/components/shell/ThemeToggle';
 import { Button } from '@/components/ui/button';
 import { LINKS } from './links';
@@ -108,7 +109,7 @@ const SiteHeader: React.FC = () => {
                 transition={{ duration: 0.4, ease: EASE }}
                 className="overflow-hidden md:hidden"
               >
-                <div className="max-h-[calc(100dvh-6.5rem)] overflow-y-auto p-2 pt-1">
+                <Scroller down className="max-h-[calc(100dvh-6.5rem)] p-2 pt-1">
                   <nav aria-label="Main">
                     {LINKS.map(({ to, label }, i) => (
                       <motion.div key={to} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.06 + i * 0.05, duration: 0.4, ease: EASE }}>
@@ -122,7 +123,7 @@ const SiteHeader: React.FC = () => {
                     <Account full />
                     <ThemeToggle className="h-12 w-12 shrink-0 bg-ink-foreground/10" />
                   </div>
-                </div>
+                </Scroller>
               </motion.div>
             )}
           </AnimatePresence>

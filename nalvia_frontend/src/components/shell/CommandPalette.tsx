@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Home, LogOut, Moon, Search, Sun, type IconType } from '@/components/icons';
+import Scroller from '@/components/kit/Scroller';
 import { NalanMark } from '@/components/brand/Logo';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
@@ -68,7 +69,7 @@ const CommandPalette: React.FC<{ items: NavItem[]; open: boolean; onOpenChange: 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent aria-describedby={undefined} className="top-[12%] max-w-xl translate-y-0 gap-0 overflow-hidden p-0 sm:top-[18%]" onKeyDown={onKeyDown}>
+      <DialogContent bare aria-describedby={undefined} className="top-[12%] max-w-xl translate-y-0 sm:top-[18%]" onKeyDown={onKeyDown}>
         <DialogTitle className="sr-only">Search and commands</DialogTitle>
         <div className="flex items-center gap-3 border-b px-5 pr-14">
           <Search className="h-5 w-5 shrink-0 text-muted-foreground" />
@@ -81,7 +82,7 @@ const CommandPalette: React.FC<{ items: NavItem[]; open: boolean; onOpenChange: 
             className="h-16 w-full bg-transparent text-lg outline-none placeholder:text-muted-foreground"
           />
         </div>
-        <div className="max-h-[55vh] overflow-y-auto p-2" role="listbox" aria-label="Results">
+        <Scroller down className="max-h-[55vh] p-2" role="listbox" aria-label="Results">
           {matches.map((command, i) => (
             <React.Fragment key={command.label}>
               {matches[i - 1]?.group !== command.group && <p className="px-3 pb-1 pt-3 text-xs font-semibold text-muted-foreground">{command.group}</p>}
@@ -100,7 +101,7 @@ const CommandPalette: React.FC<{ items: NavItem[]; open: boolean; onOpenChange: 
             </React.Fragment>
           ))}
           {!matches.length && <p className="p-8 text-center text-sm text-muted-foreground">Nothing matches "{query}".</p>}
-        </div>
+        </Scroller>
       </DialogContent>
     </Dialog>
   );

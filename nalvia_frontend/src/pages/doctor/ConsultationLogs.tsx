@@ -88,10 +88,10 @@ const ConsultationLogs: React.FC = () => {
                 status={status}
                 person={{ ...patient, line: [patient.age && `${patient.age} years`, patient.email].filter(Boolean).join(', ') }}
                 facts={[
-                  { label: 'Symptoms', value: visit.symptoms },
-                  { label: 'Patient notes', value: visit.notes },
-                  { label: 'Call length', value: minutes && `${minutes} min` },
-                  { label: 'Call chat', value: messages > 0 && `${messages} message${messages > 1 ? 's' : ''}` },
+                  ['Symptoms', visit.symptoms],
+                  ['Patient notes', visit.notes],
+                  ['Call length', minutes && `${minutes} min`],
+                  ['Call chat', messages > 0 && `${messages} message${messages > 1 ? 's' : ''}`],
                 ]}
                 actions={session && <Button size="sm" variant="outline" onClick={() => navigate(`/video-consultation/summary/${visit._id}`)}>Call summary</Button>}
               />

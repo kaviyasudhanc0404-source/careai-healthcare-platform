@@ -75,9 +75,10 @@ const DoctorAppointments: React.FC = () => {
                 status={tabOf(visit)}
                 person={{ name: patient.name, avatar: patient.avatar, line: [patient.age && `${patient.age} years`, patient.phone].filter(Boolean).join(', ') }}
                 facts={[
-                  { label: 'Symptoms', value: visit.symptoms },
-                  { label: 'Notes', value: visit.notes },
-                  { label: 'Reason', value: missed(visit) ? 'The visit was not completed in time' : tab === 'cancelled' && visit.declineReason },
+                  ['Symptoms', visit.symptoms],
+                  ['Notes', visit.notes],
+                  ['Email', patient.email],
+                  ['Reason', missed(visit) ? 'The visit was not completed in time' : tab === 'cancelled' && visit.declineReason],
                 ]}
                 actions={tab === 'confirmed' ? (
                   <>
@@ -85,10 +86,14 @@ const DoctorAppointments: React.FC = () => {
                       ? <Button size="sm" onClick={() => navigate(`/video-consultation/${visit._id}`)}><Video />Join call</Button>
                       : <Button size="sm" onClick={() => setOpen({ kind: 'finish', visit })}><CheckCircle />Finish visit</Button>}
                     <ChatButton unread={counts[visit._id]} onClick={() => setOpen({ kind: 'chat', visit })} />
+                  </>
+                ) : tab === 'completed' && visit.consultationType === 'video' && <Button size="sm" variant="outline" onClick={() => navigate(`/video-consultation/summary/${visit._id}`)}>Call summary</Button>}
+                moreActions={tab === 'confirmed' && (
+                  <>
                     <Button size="sm" variant="outline" onClick={() => setOpen({ kind: 'move', visit })}>Move</Button>
                     <Button size="sm" variant="outline" className="text-destructive" onClick={() => cancel(visit)}>Cancel</Button>
                   </>
-                ) : tab === 'completed' && visit.consultationType === 'video' && <Button size="sm" variant="outline" onClick={() => navigate(`/video-consultation/summary/${visit._id}`)}>Notes</Button>}
+                )}
               />
             );
           })}

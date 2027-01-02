@@ -1,6 +1,7 @@
 import React from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import Scroller from '@/components/kit/Scroller';
 
 interface MarkdownNode { type: string; value?: string; children?: MarkdownNode[] }
 
@@ -37,9 +38,9 @@ const PARTS: Components = {
   // Pictures in an answer could only be made up, or load something from an unknown place
   img: ({ alt }) => <>{alt}</>,
   table: ({ children }) => (
-    <div className="overflow-x-auto rounded-tile border bg-card" tabIndex={0} role="group" aria-label="Table">
+    <Scroller tall wrapClassName="rounded-tile border bg-card" className="rounded-tile" tabIndex={0} role="group" aria-label="Table">
       <table className="w-full border-collapse text-left text-[0.94em] leading-snug">{children}</table>
-    </div>
+    </Scroller>
   ),
   thead: ({ children }) => <thead className="bg-muted">{children}</thead>,
   tr: ({ children }) => <tr className="border-t first:border-t-0 [thead_&]:border-0">{children}</tr>,

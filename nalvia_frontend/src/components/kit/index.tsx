@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { ArrowRight, Search, X, type IconType } from '@/components/icons';
 import { Input } from '@/components/ui/input';
+import Scroller from './Scroller';
 
 /** Colour roles used by tiles, stats and pills. `ai` is reserved for anything Nalan produced. */
 export type Tone = 'brand' | 'good' | 'ai' | 'wait' | 'bad' | 'plain';
@@ -120,7 +121,7 @@ export const SearchField: React.FC<{ value: string; onChange: (value: string) =>
       placeholder={placeholder}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="pl-11 pr-10"
+      className={cn('text-ellipsis pl-11', value ? 'pr-10' : 'pr-4')}
     />
     {value && (
       <button
@@ -142,18 +143,25 @@ export interface Segment<T extends string> {
   count?: number;
 }
 
-/** Tab row with a pill that slides to the chosen option; scrolls sideways on small screens */
+/** Tab row with a pill that slides to the chosen option; scrolls sideways on small screens, with the chosen one in view */
 export function Segmented<T extends string>({ options, value, onChange, label, className }: {
   options: Segment<T>[]; value: T; onChange: (value: T) => void; label: string; className?: string;
 }) {
   const id = React.useId();
+  const chosen = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    const row = chosen.current?.parentElement;
+    if (row) row.scrollTo({ left: chosen.current!.offsetLeft - (row.clientWidth - chosen.current!.offsetWidth) / 2 });
+  }, [value]);
+
   return (
-    <div role="radiogroup" aria-label={label} className={cn('no-scrollbar flex max-w-full gap-1 overflow-x-auto rounded-full border bg-card p-1', className)}>
+    <Scroller role="radiogroup" aria-label={label} className="flex gap-1 rounded-full" wrapClassName={cn('max-w-full rounded-full border bg-card p-1', className)}>
       {options.map(({ value: option, label: text, icon: Icon, count }) => {
         const active = option === value;
         return (
           <button
             key={option}
+            ref={active ? chosen : undefined}
             type="button"
             role="radio"
             aria-checked={active}
@@ -172,7 +180,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, c
           </button>
         );
       })}
-    </div>
+    </Scroller>
   );
 }
 

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { LAST_CHAT } from '@/lib/session';
 import { useAuth } from '@/contexts/AuthContext';
 import { ASSISTANT } from '@/components/brand/Logo';
-import { Camera, FileCheck, Star } from '@/components/icons';
+import { FileCheck, Star } from '@/components/icons';
 import { PersonAvatar } from '@/components/kit';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -75,7 +75,6 @@ const SymptomChecker: React.FC = () => {
         thinkingSteps={['Reading your question', 'Looking through the medical library', 'Checking your health history', 'Putting the answer together']}
         placeholder="Describe what you feel..."
         disclaimer={`${ASSISTANT} can make mistakes. Check anything important with your doctor.`}
-        tools={() => <Button asChild variant="outline" size="sm" className="shrink-0 max-sm:w-9 max-sm:px-0"><Link to="/patient/skin-prediction" aria-label="Scan skin"><Camera /><span className="max-sm:hidden">Scan skin</span></Link></Button>}
         renderExtras={({ doctors, conditions, urgency, records }) => (
           <>
             {records.length > 0 && (

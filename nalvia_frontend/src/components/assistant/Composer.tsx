@@ -114,7 +114,7 @@ const Composer: React.FC<ComposerProps> = ({ onSend, onStop, busy, blocked, plac
           </div>
         )}
       </div>
-      <p className="px-4 pb-2 pt-2 text-center text-xs text-muted-foreground">{disclaimer}</p>
+      <p className="text-balance px-4 pb-2 pt-2 text-center text-xs text-muted-foreground">{disclaimer}</p>
     </div>
   );
 };

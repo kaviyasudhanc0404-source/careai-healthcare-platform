@@ -92,11 +92,11 @@ export function AssistantWorkspace<Extras>({
   const steps = messages.filter(({ from }) => from === 'user').at(-1)?.files?.length ? ['Opening your file', 'Reading what it says', ...thinkingSteps.slice(2)] : thinkingSteps;
 
   return (
-    <div className={cn('relative flex flex-col', big ? 'min-h-[100dvh] sm:text-lg' : '-mb-[2.6rem] min-h-[calc(100dvh-12.2rem)] lg:-mb-[2.4rem]')} onDragOver={dragOver} onDragLeave={dragLeave} onDrop={drop}>
-      {/* Always in view, so History and New are one click away: a floating bar on the page, the top edge of the window in the big size */}
-      <div ref={bar} className={cn('sticky top-[--chat-top] z-20', big ? '-mx-4 px-3 py-2 sm:-mx-6 sm:px-5 lg:-mx-8' : cn(column, 'pt-2'), big && !empty && 'border-b bg-background/85 backdrop-blur-xl')}>
-        {!big && <span aria-hidden="true" className={cn('soft-backdrop pointer-events-none absolute -inset-x-4 -bottom-8 top-0 -z-10 rotate-180 bg-background transition-opacity sm:-inset-x-20', !scrolled && 'opacity-0')} />}
-        <div className={cn('relative flex items-center justify-end gap-2', !empty && !big && cn('rounded-full border bg-card/90 p-1.5 shadow-lg backdrop-blur-xl', !about && 'pl-5'))}>
+    <div className={cn('relative flex flex-col', big ? 'min-h-[calc(100dvh-var(--chat-top)-var(--chat-bottom))] sm:text-lg' : '-mb-[2.6rem] min-h-[calc(100dvh-12.2rem)] lg:-mb-[2.4rem]')} onDragOver={dragOver} onDragLeave={dragLeave} onDrop={drop}>
+      {/* Always in view, so History and New are one click away */}
+      <div ref={bar} className={cn('sticky top-[--chat-top] z-20 pt-2', column)}>
+        <span aria-hidden="true" className={cn('soft-backdrop pointer-events-none absolute -inset-x-4 -bottom-8 top-0 -z-10 rotate-180 bg-background transition-opacity sm:-inset-x-20', !scrolled && 'opacity-0')} />
+        <div className={cn('relative flex items-center justify-end gap-2', !empty && cn('rounded-full border bg-card/90 p-1.5 shadow-lg backdrop-blur-xl', !about && 'pl-5'))}>
           {!empty && (
             <>
               {about && <PersonAvatar name={about.name} src={about.avatar} className="h-9 w-9 rounded-full text-xs max-[400px]:hidden" />}

@@ -7,11 +7,13 @@ import { apiFetch } from '@/lib/api';
 import { send } from '@/lib/send';
 import { BrandLoader } from '@/components/brand/Logo';
 import { AlertTriangle, Bell, Check, CheckCircle, Info, Megaphone, Send, Trash2, type IconType } from '@/components/icons';
-import { EmptyState, IconTile, PageHeader, Paged, Panel, SearchField, Segmented, type Tone } from '@/components/kit';
+import { EmptyState, Facts, IconTile, PageHeader, Paged, Panel, SearchField, Segmented, type Tone } from '@/components/kit';
 import { confirmAction } from '@/components/kit/confirm';
 import { Field } from '@/components/kit/form';
+import Scroller from '@/components/kit/Scroller';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Sheet } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 
@@ -35,12 +37,22 @@ const AUDIENCES: { value: Audience; label: string }[] = [
 const EMPTY = { title: '', message: '', type: 'info' as Kind, targetAudience: 'all' as Audience, sendEmail: false };
 const MAX = 500;
 
+const kindOf = (notice: Notice) => KINDS.find(({ value }) => value === notice.type) ?? KINDS[0];
+const audienceOf = (notice: Notice) => AUDIENCES.find(({ value }) => value === notice.targetAudience)?.label ?? 'Everyone';
+const reachOf = ({ recipients }: Notice) => `${recipients} ${recipients === 1 ? 'person' : 'people'}`;
+const sentOf = ({ sentDate }: Notice) => formatDistanceToNow(new Date(sentDate), { addSuffix: true });
+const emailsOf = ({ emailStatus }: Pick<Notice, 'emailStatus'>) => `${emailStatus?.success ?? 0} emails sent${emailStatus?.failed ? `, ${emailStatus.failed} failed` : ''}`;
+
 const NotificationCenter: React.FC = () => {
   const { data, reload, failed } = useLoad<{ notifications: Notice[] }>('/api/notifications/all');
   const sent = data?.notifications ?? [];
+  const [open, setOpen] = useState<Notice | null>(null);
 
   const remove = async (notice: Notice) => {
-    if ((await confirmAction({ title: 'Delete this notice?', text: 'It also disappears for the people who received it.', action: 'Delete notice' })) && (await send('DELETE', `/api/notifications/${notice._id}`, 'Notice deleted'))) reload();
+    const ok = await confirmAction({ title: 'Delete this notice?', text: 'It also disappears for the people who received it.', action: 'Delete notice' });
+    if (!ok || !(await send('DELETE', `/api/notifications/${notice._id}`, 'Notice deleted'))) return;
+    setOpen(null);
+    reload();
   };
 
   return (
@@ -53,20 +65,16 @@ const NotificationCenter: React.FC = () => {
             <ul className="divide-y">
               <Paged items={sent} size={8}>
                 {(notice) => {
-                  const kind = KINDS.find(({ value }) => value === notice.type) ?? KINDS[0];
-                  const audience = AUDIENCES.find(({ value }) => value === notice.targetAudience)?.label ?? 'Everyone';
+                  const { icon, tone } = kindOf(notice);
                   return (
-                    <li key={notice._id} className="flex gap-3 py-4 first:pt-0 last:pb-0">
-                      <IconTile icon={kind.icon} tone={kind.tone} size="sm" />
+                    <li key={notice._id} className="relative flex gap-3 py-4 first:pt-0 last:pb-0">
+                      <IconTile icon={icon} tone={tone} size="sm" />
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold">{notice.title}</p>
-                        <p className="line-clamp-3 text-sm">{notice.message}</p>
-                        <p className="mt-1.5 text-xs text-muted-foreground">
-                          {audience}, {notice.recipients} {notice.recipients === 1 ? 'person' : 'people'}, {formatDistanceToNow(new Date(notice.sentDate), { addSuffix: true })}
-                          {notice.emailSent && `. ${notice.emailStatus?.success ?? 0} emails sent${notice.emailStatus?.failed ? `, ${notice.emailStatus.failed} failed` : ''}`}
-                        </p>
+                        <button type="button" onClick={() => setOpen(notice)} className="card-opener block max-w-full truncate font-semibold hover:text-primary">{notice.title}</button>
+                        <p className="truncate text-sm">{notice.message}</p>
+                        <p className="mt-1.5 truncate text-xs text-muted-foreground">{[audienceOf(notice), reachOf(notice), sentOf(notice)].join(', ')}</p>
                       </div>
-                      <Button size="icon" variant="ghost" className="-mr-2 h-9 w-9 shrink-0 text-muted-foreground" onClick={() => remove(notice)} aria-label={`Delete ${notice.title}`}><Trash2 /></Button>
+                      <Button size="icon" variant="ghost" className="relative -mr-2 h-9 w-9 shrink-0 text-muted-foreground" onClick={() => remove(notice)} aria-label={`Delete ${notice.title}`}><Trash2 /></Button>
                     </li>
                   );
                 }}
@@ -75,6 +83,16 @@ const NotificationCenter: React.FC = () => {
           )}
         </Panel>
       </div>
+      {open && (
+        <Sheet open onOpenChange={(next) => !next && setOpen(null)} title={kindOf(open).label} className="max-w-lg">
+          <div className="space-y-6 break-words p-5">
+            <h2 className="text-2xl font-bold">{open.title}</h2>
+            <p className="whitespace-pre-line">{open.message}</p>
+            <Facts items={[['Sent to', `${audienceOf(open)}, ${reachOf(open)}`], ['Sent', sentOf(open)], ['By email', open.emailSent && emailsOf(open)]]} />
+            <div className="border-t pt-5"><Button variant="ghost" className="-ml-3 text-destructive" onClick={() => remove(open)}><Trash2 />Delete notice</Button></div>
+          </div>
+        </Sheet>
+      )}
     </>
   );
 };
@@ -100,7 +118,7 @@ const Compose: React.FC<{ onSent: () => void }> = ({ onSent }) => {
         method: 'POST',
         body: JSON.stringify({ ...form, title: title.trim(), message: message.trim(), specificUserIds: direct ? chosen : undefined }),
       });
-      toast.success('Notice sent', { description: emailSent ? `${emailStatus?.success ?? 0} emails sent${emailStatus?.failed ? `, ${emailStatus.failed} failed` : ''}` : undefined });
+      toast.success('Notice sent', { description: emailSent ? emailsOf({ emailStatus }) : undefined });
       setForm(EMPTY);
       setChosen([]);
       onSent();
@@ -152,7 +170,8 @@ const PeoplePicker: React.FC<{ chosen: string[]; onChange: (ids: string[]) => vo
   return (
     <div className="animate-fade-up rounded-tile border p-3">
       <SearchField value={search} onChange={setSearch} placeholder="Search name, email, specialty" />
-      <ul className="mt-2 max-h-64 overflow-y-auto">
+      <Scroller down wrapClassName="mt-2" className="max-h-64">
+        <ul>
         {shown.map(({ _id, name, email, line }) => {
           const on = chosen.includes(_id);
           return (
@@ -165,7 +184,8 @@ const PeoplePicker: React.FC<{ chosen: string[]; onChange: (ids: string[]) => vo
           );
         })}
         {!shown.length && <li className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground"><Bell className="h-4 w-4" />{people.length ? 'Nobody matches' : 'Loading people'}</li>}
-      </ul>
+        </ul>
+      </Scroller>
       <div className="mt-2 flex items-center justify-between border-t px-1 pt-2 text-sm">
         <span>{chosen.length} chosen</span>
         <span className="flex gap-1">

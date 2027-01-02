@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { Calendar, RefreshCw, Stethoscope, X } from '@/components/icons';
 import { BrandLoader } from '@/components/brand/Logo';
 import { EmptyState, SearchField } from '@/components/kit';
+import Scroller from '@/components/kit/Scroller';
 import { Button } from '@/components/ui/button';
 import { Calendar as CalendarView } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -75,7 +76,7 @@ const DoctorDirectory: React.FC<{ onView: (doctor: Doctor) => void; onBook: (doc
         </div>
       </div>
 
-      <div className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Specialty">
+      <Scroller wrapClassName="mt-4" className="flex gap-2 sm:flex-wrap" role="group" aria-label="Specialty">
         {['', ...specialties].map((name) => (
           <button
             key={name}
@@ -87,7 +88,7 @@ const DoctorDirectory: React.FC<{ onView: (doctor: Doctor) => void; onBook: (doc
             {name || 'Everyone'}
           </button>
         ))}
-      </div>
+      </Scroller>
 
       <div className="mb-4 mt-6 flex min-h-9 items-center gap-3 text-sm text-muted-foreground" aria-live="polite">
         {shown.length} {shown.length === 1 ? 'doctor' : 'doctors'}{date && ` working on ${format(date, 'EEEE d MMMM')}`}

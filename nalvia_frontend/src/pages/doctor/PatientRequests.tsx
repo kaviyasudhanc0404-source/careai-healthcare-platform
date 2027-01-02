@@ -52,11 +52,11 @@ const PatientRequests: React.FC = () => {
                 visit={visit}
                 person={{ name: patient.name, avatar: patient.avatar, line: [patient.age && `${patient.age} years`, `asked ${formatDistanceToNow(new Date(visit.createdAt), { addSuffix: true })}`].filter(Boolean).join(', ') }}
                 facts={[
-                  { label: 'Symptoms', value: visit.symptoms },
-                  { label: 'Notes', value: visit.notes },
-                  { label: 'Phone', value: patient.phone && <a href={`tel:${patient.phone}`} className="hover:underline">{patient.phone}</a> },
-                  { label: 'Email', value: patient.email && <a href={`mailto:${patient.email}`} className="hover:underline">{patient.email}</a> },
-                  { label: 'Why you declined', value: visit.declineReason },
+                  ['Symptoms', visit.symptoms],
+                  ['Notes', visit.notes],
+                  ['Phone', patient.phone && <a href={`tel:${patient.phone}`} className="hover:underline">{patient.phone}</a>],
+                  ['Email', patient.email && <a href={`mailto:${patient.email}`} className="hover:underline">{patient.email}</a>],
+                  ['Why you declined', visit.declineReason],
                 ]}
                 actions={tab === 'pending' && (
                   <>

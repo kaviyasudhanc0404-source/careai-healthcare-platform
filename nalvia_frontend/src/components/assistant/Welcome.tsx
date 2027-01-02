@@ -1,6 +1,7 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 import { NalanMark } from '@/components/brand/Logo';
+import Scroller from '@/components/kit/Scroller';
 
 /** Nalan's icon with rings of sound around it */
 export const LivelyMark: React.FC<{ className?: string }> = ({ className }) => (
@@ -19,23 +20,23 @@ export const Chips: React.FC<{ items: string[]; onPick: (text: string) => void; 
   </div>
 );
 
-/** The patient's screen before the first question. On low screens everything is a little smaller, so the examples are never hidden behind the message box. */
+/** The patient's screen before the first question. On low screens everything is a little smaller and phones swipe through the examples, so none is hidden behind the message box. */
 export const Welcome: React.FC<{ greeting: string; intro: string; starters: string[]; onPick: (text: string) => void }> = ({ greeting, intro, starters, onPick }) => (
   <div className="m-auto w-full animate-fade-up py-4 text-center [@media(max-height:820px)]:py-0">
     <LivelyMark className="mx-auto h-28 w-28 sm:h-36 sm:w-36 [@media(max-height:820px)]:h-14 [@media(max-height:820px)]:w-14" />
     <h1 className="mt-6 text-3xl font-bold sm:text-[2.75rem] sm:leading-tight [@media(max-height:820px)]:mt-3 [@media(max-height:820px)]:text-3xl">{greeting}</h1>
     <p className="mx-auto mt-3 max-w-xl text-pretty text-muted-foreground sm:text-lg [@media(max-height:820px)]:mt-1 [@media(max-height:820px)]:max-w-3xl [@media(max-height:820px)]:text-[15px]">{intro}</p>
-    <div className="mt-7 grid gap-2.5 sm:grid-cols-2 [@media(max-height:820px)]:mt-4 [@media(max-height:820px)]:gap-2">
+    <Scroller wrapClassName="mt-7 [@media(max-height:820px)]:mt-4" className="gap-2.5 max-sm:swipe-row sm:grid sm:grid-cols-2 [@media(max-height:820px)]:gap-2">
       {starters.map((starter) => (
         <button
           key={starter}
           type="button"
           onClick={() => onPick(starter)}
-          className="rounded-tile border bg-card px-5 py-4 text-left text-[15px] font-medium leading-snug transition duration-200 hover:-translate-y-0.5 hover:border-cobalt-300 hover:shadow-lg [@media(max-height:820px)]:px-4 [@media(max-height:820px)]:py-2.5 [@media(max-height:820px)]:text-sm"
+          className="max-sm:swipe-card rounded-tile border bg-card px-5 py-4 text-left text-[15px] font-medium leading-snug transition duration-200 hover:-translate-y-0.5 hover:border-cobalt-300 hover:shadow-lg [@media(max-height:820px)]:px-4 [@media(max-height:820px)]:py-2.5 [@media(max-height:820px)]:text-sm"
         >
           {starter}
         </button>
       ))}
-    </div>
+    </Scroller>
   </div>
 );

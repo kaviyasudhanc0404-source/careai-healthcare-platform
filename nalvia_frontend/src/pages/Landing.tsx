@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { ArrowRight, FileText, Heart, Video } from '@/components/icons';
 import { ASSISTANT, NalanMark, type NalanState } from '@/components/brand/Logo';
 import { IconTile, Notched, Reveal, cornerClass } from '@/components/kit';
+import Scroller from '@/components/kit/Scroller';
 import Hero from '@/components/site/Hero';
 import Reviews from '@/components/site/Reviews';
 import SkinScanDialog from '@/components/site/SkinScanDialog';
@@ -64,7 +65,8 @@ const Tools: React.FC = () => {
           </SkinScanDialog>
         </Reveal>
         {/* On phones one row to swipe, where the next card peeks in; three columns from tablets up */}
-        <Reveal className="no-scrollbar gap-4 max-md:swipe-row max-md:-my-2 max-md:py-2 sm:gap-5 md:col-span-6 md:grid md:grid-cols-3">
+        <Reveal className="md:col-span-6">
+          <Scroller className="gap-4 max-md:swipe-row max-md:-my-2 max-md:py-2 sm:gap-5 md:grid md:grid-cols-3">
           {[
             { icon: Video, to: '/doctors', title: 'See a doctor from home', text: 'Pick a free slot, then meet by video. A summary of the call waits in your account.', tone: 'brand' as const },
             { icon: FileText, to: '/features', title: 'One home for reports', text: 'Photograph a report once. Its medicines, results and allergies are read out for you.', tone: 'ai' as const },
@@ -78,6 +80,7 @@ const Tools: React.FC = () => {
               </Notched>
             </Link>
           ))}
+          </Scroller>
         </Reveal>
       </div>
     </section>

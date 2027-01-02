@@ -249,17 +249,29 @@
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   }
 
-  /* Nalan's chat in its bigger size: the whole window, without the bars of the page (see useBigChat.ts) */
+  /* Nalan's chat in its bigger size: one rounded panel with air around it, without the bars of the page (see useBigChat.ts) */
   .big-chat {
-    --chat-top: 0rem;
-    --chat-bottom: env(safe-area-inset-bottom, 0rem);
+    --air: 0.625rem;
+    --chat-top: max(var(--air), env(safe-area-inset-top));
+    --chat-bottom: max(var(--air), env(safe-area-inset-bottom));
   }
   .big-chat .shell-bar {
     display: none;
   }
   .big-chat main {
     max-width: none;
-    padding-block: 0;
+    padding: var(--chat-top) calc(var(--air) + 1rem) var(--chat-bottom);
+  }
+  /* The page scrolls behind this frame, so the corners of the panel stay round */
+  .big-chat body::after {
+    content: '';
+    position: fixed;
+    inset: var(--chat-top) var(--air) var(--chat-bottom);
+    z-index: 30;
+    pointer-events: none;
+    border: 1px solid hsl(var(--input));
+    border-radius: 2rem;
+    box-shadow: 0 0 0 4rem hsl(var(--border));
   }
 
   /* Hides text scrolling behind the message box, without a visible edge */
@@ -270,6 +282,14 @@
       mask-image: linear-gradient(#0000, #000 2rem), linear-gradient(90deg, #0000, #000 8%, #000 92%, #0000);
       mask-composite: intersect;
     }
+  }
+
+  /* The button that opens a card (which must be relative): a click anywhere on the card counts.
+     Other buttons on the card stay clickable when they are relative and come later */
+  .card-opener::after {
+    content: '';
+    position: absolute;
+    inset: 0;
   }
 
   /* A chosen chip, day or date tile */
@@ -336,6 +356,14 @@
         animation-timeline: --turn;
       }
     }
+  }
+
+  /* Edges of a <Scroller> that hide more fade out */
+  .fade-sides {
+    mask-image: linear-gradient(90deg, #0000, #000 var(--before), #000 calc(100% - var(--after)), #0000);
+  }
+  .fade-down {
+    mask-image: linear-gradient(#000 calc(100% - var(--after)), #0000);
   }
 
   .no-scrollbar {

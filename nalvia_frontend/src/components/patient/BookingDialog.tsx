@@ -5,6 +5,7 @@ import { AlertCircle, ArrowLeft, ArrowRight, Building, Check, Loader2, Video } f
 import { BrandLoader } from '@/components/brand/Logo';
 import { PersonAvatar, toneClass } from '@/components/kit';
 import { Field } from '@/components/kit/form';
+import Scroller from '@/components/kit/Scroller';
 import { doctorName, rupees } from '@/components/doctors/doctor';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -47,7 +48,7 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="flex max-h-[calc(100dvh-1.5rem)] max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:p-0">
+      <DialogContent bare className="max-w-2xl">
         <div className="flex items-center gap-4 border-b p-5 pr-16 sm:p-6 sm:pr-16">
           <PersonAvatar name={doctor.name} src={doctor.avatar} className="h-12 w-12" />
           <div className="min-w-0">
@@ -64,7 +65,7 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
             else setDetails(true);
           }}
         >
-          <div key={String(showDetails)} className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
+          <Scroller down key={String(showDetails)} wrapClassName="flex-1" className="p-5 sm:p-6">
             {hasExistingAppointment && <Notice>You already have an open appointment with this doctor. Finish or cancel it before booking another.</Notice>}
             {limitReached && form.preferredDate && <Notice>You already have {dailyLimit} appointments on this day. Choose a different day.</Notice>}
             <div className="animate-fade-up">
@@ -86,7 +87,7 @@ const BookingDialog: React.FC<BookingDialogProps> = ({ isOpen, onClose, doctor }
                 </div>
               ) : <SlotStep booking={booking} types={types} />}
             </div>
-          </div>
+          </Scroller>
 
           <div className="flex justify-between gap-3 border-t bg-popover p-4 sm:px-6">
             {showDetails ? <Button type="button" variant="ghost" onClick={() => setDetails(false)}><ArrowLeft />Back</Button> : <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>}
@@ -131,7 +132,7 @@ const SlotStep: React.FC<{ booking: ReturnType<typeof useBooking>; types: typeof
         <legend className="mb-3 flex w-full items-baseline justify-between font-display text-lg font-semibold">
           Which day?<span className="font-sans text-sm font-medium text-muted-foreground">{format(selectedDate ?? days[0], 'MMMM yyyy')}</span>
         </legend>
-        <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-3 pt-1 sm:-mx-6 sm:px-6">
+        <Scroller className="flex gap-2 py-1">
           {days.map((day) => {
             const active = selectedDate && isSameDay(day, selectedDate);
             return (
@@ -150,7 +151,7 @@ const SlotStep: React.FC<{ booking: ReturnType<typeof useBooking>; types: typeof
               </button>
             );
           })}
-        </div>
+        </Scroller>
       </fieldset>
 
       {ready && (

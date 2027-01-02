@@ -29,7 +29,7 @@ const HealthLog: React.FC = () => {
     ...(visits ?? []).map((visit): Entry => {
       const { name, specialization } = doctorOf(visit);
       const { icon, label } = VISIT_KIND[visit.consultationType] ?? VISIT_KIND.video;
-      return { id: visit._id, kind: 'visit', at: startsAt(visit), title: doctorName(name), text: [`${label}, ${specialization}`, visit.symptoms].filter(Boolean).join('. '), status: visit.status, icon, tone: 'brand', to: '/patient/appointments' };
+      return { id: visit._id, kind: 'visit', at: startsAt(visit), title: doctorName(name), text: [`${label}, ${specialization}`, visit.symptoms].filter(Boolean).join('. '), status: visit.status, icon, tone: 'brand', to: `/patient/appointments?visit=${visit._id}` };
     }),
     ...(chats?.sessions ?? []).map((chat): Entry => ({ id: chat._id, kind: 'question', at: new Date(chat.createdAt ?? chat.updatedAt), title: chat.title, text: `Asked ${ASSISTANT}`, icon: MessageSquare, tone: 'ai', to: `/patient/symptom-checker?chat=${chat._id}` })),
     ...(files?.documents ?? []).map((file): Entry => {
@@ -62,7 +62,7 @@ const HealthLog: React.FC = () => {
               <li key={entry.id} className="relative">
                 <Link to={entry.to} className="flex items-center gap-4 rounded-tile p-1 pr-4 transition-colors hover:bg-card">
                   <IconTile icon={entry.icon} tone={entry.tone} />
-                  <span className="min-w-0 flex-1 py-2"><span className="block truncate font-semibold">{entry.title}</span><span className="line-clamp-2 text-sm text-muted-foreground">{entry.text}</span></span>
+                  <span className="min-w-0 flex-1 py-2"><span className="block truncate font-semibold">{entry.title}</span><span className="block truncate text-sm text-muted-foreground">{entry.text}</span></span>
                   <span className="flex shrink-0 flex-col items-end gap-1.5"><time dateTime={entry.at.toISOString()} className="text-sm text-muted-foreground">{format(entry.at, 'EEE d')}</time>{entry.status && <StatusPill status={entry.status} />}</span>
                 </Link>
               </li>

@@ -46,9 +46,9 @@ patient also the two newest), and only the questions of the others.
 
 ## The screen
 
-The arrows in the chat's bar open the chat over the whole window, without the top bar and the dock; the same button or Esc
-goes back (`useBigChat.ts`, `.big-chat` in `index.css`). The chat's bar then lies along the top edge, and the conversation
-stays a column in the middle, so lines never get too long to read. The browser remembers the choice. On very low screens,
+The arrows in the chat's bar open the chat as one rounded panel over the window, without the top bar and the dock; the same
+button or Esc goes back (`useBigChat.ts`, `.big-chat` in `index.css`). The conversation stays a column in the middle, so
+lines never get too long to read. The browser remembers the choice. On very low screens,
 like a phone held sideways, the chat starts big.
 
 ## How Nalan writes

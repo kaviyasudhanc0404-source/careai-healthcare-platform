@@ -7,13 +7,13 @@ import { send } from '@/lib/send';
 import { BrandLoader } from '@/components/brand/Logo';
 import { doctorName } from '@/components/doctors/doctor';
 import { Calendar, Download, Trash2 } from '@/components/icons';
-import { EmptyState, Facts, PageHeader, Paged, StatusPill } from '@/components/kit';
+import { EmptyState, PageHeader, Paged, StatusPill } from '@/components/kit';
 import { confirmAction } from '@/components/kit/confirm';
 import { Choice, Field } from '@/components/kit/form';
 import { to12h } from '@/components/patient/useBooking';
 import { Button } from '@/components/ui/button';
-import { Sheet } from '@/components/ui/sheet';
 import VisitFilters from '@/components/visits/VisitFilters';
+import VisitSheet from '@/components/visits/VisitSheet';
 import { byLatest, dayName, doctorOf, patientOf, startsAt, VISIT_KIND, type Visit } from '@/components/visits/visit';
 
 type Tab = 'all' | 'today' | 'upcoming' | 'completed' | 'cancelled';
@@ -74,7 +74,7 @@ const AppointmentManagement: React.FC = () => {
               const kind = VISIT_KIND[visit.consultationType] ?? VISIT_KIND.video;
               return (
                 <button key={visit._id} type="button" onClick={() => setOpen(visit)} className="grid w-full grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 border-b p-4 text-left transition-colors last:border-0 hover:bg-mist-50 sm:grid-cols-[9.5rem_1fr_1fr_auto] sm:px-5">
-                  <span className="max-sm:order-3 max-sm:text-sm"><span className="font-semibold max-sm:font-medium">{dayName(startsAt(visit))}</span><span className="text-muted-foreground max-sm:before:content-[',_'] sm:block sm:text-sm">{to12h(visit.preferredTime)}</span></span>
+                  <span className="max-sm:order-3 max-sm:min-w-max max-sm:text-sm"><span className="font-semibold max-sm:font-medium">{dayName(startsAt(visit))}</span><span className="text-muted-foreground max-sm:before:content-[',_'] sm:block sm:text-sm">{to12h(visit.preferredTime)}</span></span>
                   <span className="truncate font-semibold max-sm:order-1">{patientOf(visit).name}</span>
                   <span className="min-w-0 max-sm:order-4 max-sm:text-right"><span className="block truncate max-sm:text-sm">{doctorName(doctorOf(visit).name)}</span><span className="flex items-center gap-1.5 text-sm text-muted-foreground max-sm:hidden"><kind.icon className="h-4 w-4" />{kind.label}</span></span>
                   <StatusPill status={visit.status} className="max-sm:order-2 max-sm:justify-self-end sm:w-28 sm:justify-center" />
@@ -84,12 +84,12 @@ const AppointmentManagement: React.FC = () => {
           </Paged>
         </div>
       )}
-      {open && <VisitSheet visit={open} onClose={() => setOpen(null)} onDone={done} />}
+      {open && <ManageVisit visit={open} onClose={() => setOpen(null)} onDone={done} />}
     </>
   );
 };
 
-const VisitSheet: React.FC<{ visit: Visit; onClose: () => void; onDone: () => void }> = ({ visit, onClose, onDone }) => {
+const ManageVisit: React.FC<{ visit: Visit; onClose: () => void; onDone: () => void }> = ({ visit, onClose, onDone }) => {
   const [status, setStatus] = useState<string>(visit.status);
   const patient = patientOf(visit);
   const doctor = doctorOf(visit);
@@ -103,23 +103,17 @@ const VisitSheet: React.FC<{ visit: Visit; onClose: () => void; onDone: () => vo
   };
 
   return (
-    <Sheet open onOpenChange={(next) => !next && onClose()} title="Appointment" className="max-w-lg">
-      <div className="space-y-6 p-5">
-        <div><h2 className="text-3xl font-bold">{dayName(startsAt(visit))}, {to12h(visit.preferredTime)}</h2><StatusPill status={visit.status} className="mt-2.5" /></div>
-        <Facts
-          items={[
-            ['Patient', patient.name], ['Doctor', doctorName(doctor.name)], ['Patient email', patient.email], ['Specialty', doctor.specialization],
-            ['Kind of visit', VISIT_KIND[visit.consultationType]?.label], ['Booked on', visit.createdAt && format(new Date(visit.createdAt), 'd MMM yyyy')],
-            ['Reason given', visit.declineReason],
-          ]}
-        />
-        <div className="flex items-end gap-2 border-t pt-5">
-          <Field label="Status" className="flex-1"><Choice value={status} onChange={setStatus} options={STATUSES} /></Field>
-          <Button className="h-12" onClick={save} disabled={status === visit.status}>Change</Button>
-        </div>
-        <Button variant="ghost" className="-ml-3 text-destructive" onClick={remove}><Trash2 />Delete appointment</Button>
+    <VisitSheet
+      visit={visit}
+      onClose={onClose}
+      facts={[['Patient', patient.name], ['Doctor', doctorName(doctor.name)], ['Patient email', patient.email], ['Specialty', doctor.specialization], ['Reason given', visit.declineReason]]}
+    >
+      <div className="flex items-end gap-2 border-t pt-5">
+        <Field label="Status" className="flex-1"><Choice value={status} onChange={setStatus} options={STATUSES} /></Field>
+        <Button className="h-12" onClick={save} disabled={status === visit.status}>Change</Button>
       </div>
-    </Sheet>
+      <Button variant="ghost" className="-ml-3 text-destructive" onClick={remove}><Trash2 />Delete appointment</Button>
+    </VisitSheet>
   );
 };
 

@@ -49,9 +49,9 @@ const DoctorCard: React.FC<{ doctor: Doctor; onView: () => void; onBook: () => v
     </div>
 
     <ul className="mt-5 space-y-2 text-sm text-muted-foreground">
-      <li>{[doctor.experience > 0 && `${doctor.experience} years of practice`, doctor.patientCount > 0 && `${doctor.patientCount} patient${doctor.patientCount > 1 ? 's' : ''} seen here`].filter(Boolean).join(', ') || `New on ${BRAND}`}</li>
-      {doctor.address && <li className="flex items-center gap-1.5"><MapPin className="h-4 w-4 shrink-0" /><span className="truncate">{doctor.address}</span></li>}
-      <li className="flex flex-wrap gap-x-4 gap-y-1">
+      <li className="truncate">{[doctor.experience > 0 && `${doctor.experience} years of practice`, doctor.patientCount > 0 && `${doctor.patientCount} patient${doctor.patientCount > 1 ? 's' : ''} seen here`].filter(Boolean).join(', ') || `New on ${BRAND}`}</li>
+      <li className="flex items-center gap-1.5"><MapPin className="h-4 w-4 shrink-0" /><span className="truncate">{doctor.address || 'No clinic address'}</span></li>
+      <li className="flex h-5 gap-x-4">
         {doctor.consultationTypes.includes('video') && <span className="inline-flex items-center gap-1.5"><Video className="h-4 w-4" />Video</span>}
         {doctor.consultationTypes.includes('in-person') && <span className="inline-flex items-center gap-1.5"><Building className="h-4 w-4" />Clinic</span>}
       </li>

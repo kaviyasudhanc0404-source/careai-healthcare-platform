@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { isSameDay } from 'date-fns';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api';
@@ -30,7 +30,11 @@ const PatientAppointments: React.FC = () => {
   const ratingsEnabled = usePublicSettings()?.enableAppointmentRating ?? true;
   const { visits, reload } = useVisits('patient');
   const { counts, refresh } = useUnreadCounts();
-  const [tab, setTab] = useState<Tab>('upcoming');
+  // A link such as ?visit=<id> opens the details of that visit, until another tab is picked
+  const [params] = useSearchParams();
+  const wanted = visits?.find((visit) => visit._id === params.get('visit'));
+  const [picked, setTab] = useState<Tab>();
+  const tab = picked ?? (wanted ? tabOf(wanted) : 'upcoming');
   const [search, setSearch] = useState('');
   const [day, setDay] = useState<Date>();
   const [chat, setChat] = useState<Visit | null>(null);
@@ -105,21 +109,27 @@ const PatientAppointments: React.FC = () => {
               <VisitCard
                 key={visit._id}
                 visit={visit}
+                defaultOpen={visit === wanted && !picked}
                 status={lapsed(visit) ? 'cancelled' : visit.status}
                 person={{ name: doctorName(doctor.name), avatar: doctor.avatar, line: `${doctor.specialization}${doctor.fee ? `, ${rupees(doctor.fee)}` : ''}` }}
                 facts={[
-                  { label: 'You told the doctor', value: visit.symptoms || visit.notes },
-                  { label: 'Reason', value: tab === 'cancelled' && (visit.declineReason || (lapsed(visit) && 'The doctor did not answer before the start time')) },
-                  { label: 'Your rating', value: visit.rating?.rating && <Stars value={visit.rating.rating} className="mt-1" /> },
+                  ['Symptoms', visit.symptoms],
+                  ['Notes', visit.notes],
+                  ['Reason', tab === 'cancelled' && (visit.declineReason || (lapsed(visit) && 'The doctor did not answer before the start time'))],
+                  ['Your rating', visit.rating?.rating && <Stars value={visit.rating.rating} className="mt-1" />],
                 ]}
                 actions={
                   <>
                     {tab === 'upcoming' && confirmed && visit.consultationType === 'video' && <Button size="sm" onClick={() => navigate(`/video-consultation/${visit._id}`)}><Video />Join call</Button>}
                     {tab === 'upcoming' && confirmed && <ChatButton unread={counts[visit._id]} onClick={() => setChat(visit)} />}
-                    {tab === 'upcoming' && <Button size="sm" variant="outline" className="text-destructive" onClick={() => cancel(visit)}>Cancel</Button>}
                     {needsRating(visit) && <Button size="sm" onClick={() => rate(visit)}><Star />Rate visit</Button>}
-                    {tab === 'completed' && visit.consultationType === 'video' && <Button size="sm" variant="outline" onClick={() => navigate(`/video-consultation/summary/${visit._id}`)}>Call summary</Button>}
                     {tab !== 'upcoming' && doctor.id && <Button size="sm" variant="outline" onClick={() => navigate(`/patient/doctor-profile/${doctor.id}`)}>Book again</Button>}
+                  </>
+                }
+                moreActions={
+                  <>
+                    {tab === 'upcoming' && <Button size="sm" variant="outline" className="text-destructive" onClick={() => cancel(visit)}>Cancel</Button>}
+                    {tab === 'completed' && visit.consultationType === 'video' && <Button size="sm" variant="outline" onClick={() => navigate(`/video-consultation/summary/${visit._id}`)}>Call summary</Button>}
                   </>
                 }
               />

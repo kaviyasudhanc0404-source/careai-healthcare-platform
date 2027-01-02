@@ -1,6 +1,7 @@
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "@/components/icons";
+import Scroller from "@/components/kit/Scroller";
 import { cn } from "@/lib/utils";
 
 interface SheetProps {
@@ -32,7 +33,7 @@ export const Sheet: React.FC<SheetProps> = ({ open, onOpenChange, title, actions
             <X className="h-5 w-5" />
           </DialogPrimitive.Close>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        <Scroller down wrapClassName="flex-1">{children}</Scroller>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   </DialogPrimitive.Root>

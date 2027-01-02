@@ -81,6 +81,8 @@ export default {
         "drop-speak": { "0%, 100%": { transform: "translateY(0) scale(1)" }, "40%": { transform: "translateY(-1.6px) scale(1.08)" } },
         voice: { "0%, 100%": { transform: "scaleY(1)" }, "30%": { transform: "scaleY(0.45)" }, "65%": { transform: "scaleY(1.45)" } },
         ripple: { "0%": { transform: "scale(0.7)", opacity: "0.55" }, "100%": { transform: "scale(1.55)", opacity: "0" } },
+        /* Arrow of a row with more to see */
+        nudge: { "0%, 100%": { transform: "translateX(-1px)" }, "50%": { transform: "translateX(2px)" } },
         "edge-turn": { to: { "--edge": "360deg" } },
       },
       animation: {
@@ -94,6 +96,7 @@ export default {
         "drop-speak": "drop-speak 0.9s ease-in-out infinite",
         voice: "voice 0.8s ease-in-out infinite",
         ripple: "ripple 3.6s ease-out infinite",
+        nudge: "nudge 1.6s ease-in-out infinite",
         "edge-turn": "edge-turn 3.2s linear infinite",
       },
     },

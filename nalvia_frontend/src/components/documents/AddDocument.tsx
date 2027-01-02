@@ -6,6 +6,7 @@ import { analyzeDocument, type ExtractedMedicalData, type OCRProgress } from '@/
 import { ASSISTANT, NalanMark } from '@/components/brand/Logo';
 import { Choice, Field } from '@/components/kit/form';
 import PhotoDrop from '@/components/kit/PhotoDrop';
+import Scroller from '@/components/kit/Scroller';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -91,7 +92,7 @@ const AddDocument: React.FC<{ onClose: () => void; onSaved: () => void }> = ({ o
               <div className="py-8 text-center"><NalanMark state="thinking" className="mx-auto h-16 w-16" /><p className="shimmer-text mt-6 font-display text-2xl font-semibold tabular-nums">{stageText(progress)}</p></div>
             ) : found ? (
               <div className="animate-fade-up space-y-6">
-                <div className="max-h-80 overflow-y-auto"><Findings data={found} /></div>
+                <Scroller down className="max-h-80"><Findings data={found} /></Scroller>
                 <p className="text-sm text-muted-foreground">Compare this with the paper. Reading can go wrong.</p>
                 <div className="flex flex-wrap gap-2"><Button size="lg" onClick={save} disabled={!!busy}>{busy ? 'Saving' : 'Save document'}</Button><Button size="lg" variant="ghost" onClick={read} disabled={!!busy}>Read again</Button></div>
               </div>

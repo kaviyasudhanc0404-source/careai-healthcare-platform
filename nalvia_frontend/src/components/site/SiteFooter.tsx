@@ -2,15 +2,16 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
-import { usePublicSettings } from '@/hooks/usePublicSettings';
+import { useAuth } from '@/contexts/AuthContext';
 import Lights from '@/components/brand/Lights';
 import { BRAND } from '@/components/brand/Logo';
 import LogoLink from '@/components/brand/LogoLink';
-import { ArrowRight, Mail, Phone } from '@/components/icons';
+import { ArrowRight, Camera, LayoutDashboard, Phone, Stethoscope } from '@/components/icons';
 import { Notched, cornerClass } from '@/components/kit';
+import SkinScanDialog from './SkinScanDialog';
 import { LINKS } from './links';
 
-const contactClass = 'flex min-h-11 items-center gap-2 font-medium transition-colors hover:text-primary';
+const actionClass = 'flex min-h-11 items-center gap-2 whitespace-nowrap font-medium transition-colors hover:text-primary [&_svg]:h-4 [&_svg]:w-4 [&_svg]:shrink-0';
 
 const toTop = (
   <button type="button" aria-label="Back to top" onClick={() => window.scrollTo({ top: 0 })} className={cn(cornerClass, 'bg-primary text-primary-foreground hover:scale-105 [&_svg]:-rotate-90')}><ArrowRight /></button>
@@ -19,7 +20,7 @@ const toTop = (
 /** End of the public pages: a card in the brand shape, lit from below, with the logo rising over its lower edge */
 const SiteFooter: React.FC = () => {
   const { pathname } = useLocation();
-  const { supportEmail, supportPhone } = usePublicSettings() ?? {};
+  const { user } = useAuth();
 
   return (
     <footer className="container-page mt-12 pb-4 sm:mt-16 sm:pb-6">
@@ -34,12 +35,14 @@ const SiteFooter: React.FC = () => {
               return <Link key={to} to={to} aria-current={here ? 'page' : undefined} className={cn('flex min-h-11 items-center whitespace-nowrap rounded-full px-1.5 transition-colors min-[360px]:px-2 sm:px-5', here ? 'bg-card text-primary shadow dark:bg-accent' : 'hover:text-primary')}>{label}</Link>;
             })}
           </nav>
-          {(supportEmail || supportPhone) && (
-            <address className="mt-2 flex flex-wrap gap-x-5 px-2 text-[15px] not-italic text-muted-foreground sm:justify-center sm:gap-x-8">
-              {supportEmail && <a href={`mailto:${supportEmail}`} className={contactClass}><Mail className="h-4 w-4 shrink-0" /><span className="[overflow-wrap:anywhere]">{supportEmail}</span></a>}
-              {supportPhone && <a href={`tel:${supportPhone.replace(/\s+/g, '')}`} className={contactClass}><Phone className="h-4 w-4 shrink-0" />{supportPhone}</a>}
-            </address>
-          )}
+          {/* What the links above do not offer; support is reached through Contact */}
+          <div className="mt-2 flex flex-wrap gap-x-5 px-2 text-[15px] text-muted-foreground sm:justify-center sm:gap-x-8">
+            <SkinScanDialog><button type="button" className={actionClass}><Camera />Scan your skin</button></SkinScanDialog>
+            {user
+              ? <Link to={`/${user.role}/dashboard`} className={actionClass}><LayoutDashboard />Your dashboard</Link>
+              : <Link to="/signup?role=doctor" className={actionClass}><Stethoscope />Join as a doctor</Link>}
+            <a href="tel:112" className={actionClass}><Phone />Emergency: 112</a>
+          </div>
           <p className="mt-3 text-balance px-2 text-[13px] leading-snug text-muted-foreground">
             AI answers and skin scans are guidance, not a diagnosis. © {new Date().getFullYear()} {BRAND}
           </p>

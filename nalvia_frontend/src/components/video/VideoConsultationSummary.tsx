@@ -6,6 +6,7 @@ import LogoLink from '@/components/brand/LogoLink';
 import { doctorName, rupees } from '@/components/doctors/doctor';
 import { ArrowRight, Star, Video } from '@/components/icons';
 import { EmptyState, Panel, PersonAvatar } from '@/components/kit';
+import Scroller from '@/components/kit/Scroller';
 import { Button } from '@/components/ui/button';
 import ChatBubble from '@/components/visits/ChatBubble';
 import { dayName, doctorOf, patientOf, startsAt, type Visit } from '@/components/visits/visit';
@@ -63,9 +64,9 @@ const Details: React.FC<Summary & { home: string }> = ({ session, isDoctor, home
       )}
       {chatMessages.length > 0 && (
         <Panel title="Messages during the call">
-          <div className="max-h-96 space-y-2.5 overflow-y-auto">
+          <Scroller down className="max-h-96 space-y-2.5">
             {chatMessages.map((message, index) => <ChatBubble key={index} mine={(message.sender === 'doctor') === isDoctor} name={message.senderName} text={message.message} at={message.timestamp} />)}
-          </div>
+          </Scroller>
         </Panel>
       )}
 
